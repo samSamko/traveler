@@ -24,6 +24,8 @@ let currentSubmenu = null;
 let lastNotice = null;
 let pendingOutcome = null; // CoC Next-screen pause for non-combat outcomes / combat end
 let rollSession = null; // Manual step-by-step roll queue when Rolls: On
+let beatQueue = null; // Multi-beat narrative/combat stepper with frozen pre-damage vitals
+let skipNextSceneTypewriter = false;
 let creation = null; // Granular per-PC creation wizard state
 let showRolls = localStorage.getItem('mb_show_rolls') !== 'false';
 let animEnabled = localStorage.getItem('mb_anim_enabled') !== 'false';
@@ -42,6 +44,7 @@ const els = {
   combatStats: document.getElementById('combatStats'),
   gearSummary: document.getElementById('gearSummary'),
   worldStats: document.getElementById('worldStats'),
+  situationStrip: document.getElementById('situationStrip'),
   initiativeStrip: document.getElementById('initiativeStrip'),
   prosePane: document.getElementById('prosePane'),
   sceneHeader: document.getElementById('sceneHeader'),
@@ -400,6 +403,73 @@ function advanceRollSession(skipAll = false) {
   finishOrKeepRollSession(false);
 }
 
+function activateCurrentBeat() {
+  if (!beatQueue || beatQueue.idx >= beatQueue.beats.length) {
+    beatQueue = null;
+    pendingOutcome = null;
+    rollSession = null;
+    renderAll();
+    els.prosePane.scrollTop = 0;
+    return;
+  }
+  const beat = beatQueue.beats[beatQueue.idx];
+  const hasRolls = showRolls && beat.events.some((e) => e.kind === 'roll');
+  pendingOutcome = null;
+  rollSession = null;
+
+  if (hasRolls) {
+    const { pre, segments } = splitEventsIntoRollSegments(beat.events);
+    rollSession = {
+      pre,
+      queue: segments,
+      revealed: [...pre],
+      pendingAppend: [],
+      notice: null,
+      wasCombatStart: beat.kind === 'encounter',
+      needsNextScreen: true,
+      beatTitle: beat.title,
+      beatParagraphs: beat.paragraphs || [],
+      revealVitalsOnFinish: Boolean(beat.revealVitals),
+    };
+  } else {
+    if (beat.revealVitals) {
+      beatQueue.vitalsUnlocked = true;
+    }
+    pendingOutcome = {
+      title: beat.title,
+      paragraphs: beat.paragraphs || [],
+      events: [...beat.events],
+      notice: null,
+      wasCombatStart: beat.kind === 'encounter',
+      alreadyRendered: false,
+    };
+  }
+
+  renderAll();
+  els.prosePane.scrollTop = 0;
+}
+
+function advanceBeatQueue(skipAll = false) {
+  if (!beatQueue) {
+    pendingOutcome = null;
+    lastNotice = null;
+    renderAll();
+    els.prosePane.scrollTop = 0;
+    return;
+  }
+  if (skipAll || beatQueue.idx + 1 >= beatQueue.beats.length) {
+    beatQueue = null;
+    pendingOutcome = null;
+    rollSession = null;
+    lastNotice = null;
+    renderAll();
+    els.prosePane.scrollTop = 0;
+    return;
+  }
+  beatQueue.idx += 1;
+  activateCurrentBeat();
+}
+
 function finishOrKeepRollSession(skipAnim) {
   const wasPendingOutcome = rollSession.needsNextScreen;
   const done = rollSession.queue.length === 0;
@@ -407,23 +477,33 @@ function finishOrKeepRollSession(skipAnim) {
     const revealedAll = [...rollSession.revealed];
     const noticeText = rollSession.notice;
     const wasCombatStart = rollSession.wasCombatStart;
+    const beatTitle = rollSession.beatTitle || null;
+    const beatParagraphs = rollSession.beatParagraphs || [];
+    const unlockVitals = Boolean(rollSession.revealVitalsOnFinish);
     if (wasPendingOutcome) {
       pendingOutcome = {
+        title: beatTitle,
+        paragraphs: beatParagraphs,
         events: revealedAll,
         notice: noticeText,
         wasCombatStart,
         alreadyRendered: true,
       };
     }
-    // Keep rollSession alive with queue empty ONLY for renderCenterPane to know what to append, then clear if combat continues
     renderCenterPaneRollAppend(rollSession.pendingAppend, skipAnim, () => {
       rollSession = null;
+      if (beatQueue && unlockVitals) {
+        beatQueue.vitalsUnlocked = true;
+      }
+      renderTopAndSidebarsOnly();
       renderActionGrid(viewState);
     });
     if (skipAnim) {
       rollSession = null;
-      renderSidebarLeft(viewState);
-      renderSidebarRight(viewState);
+      if (beatQueue && unlockVitals) {
+        beatQueue.vitalsUnlocked = true;
+      }
+      renderTopAndSidebarsOnly();
       renderActionGrid(viewState);
     } else {
       renderActionGrid(viewState);
@@ -905,6 +985,7 @@ async function runAction(payload, closeModalAfter = false) {
   busy = true;
   try {
     const prevMode = viewState.mode;
+    const preStateSnapshot = structuredClone(viewState);
     const isPcSwitch = payload.type === 'command' && payload.command.startsWith('pc ');
     const isSave = payload.type === 'save';
     const isInspectOnly =
@@ -930,10 +1011,28 @@ async function runAction(payload, closeModalAfter = false) {
         return;
       }
 
+      beatQueue = null;
       rollSession = null;
       pendingOutcome = null;
 
-      if (isInspectOnly || viewState.mode === 'game_over') {
+      if (isInspectOnly) {
+        renderAll();
+        els.prosePane.scrollTop = 0;
+        return;
+      }
+
+      if (Array.isArray(res.beats) && res.beats.length > 0) {
+        beatQueue = {
+          beats: res.beats,
+          idx: 0,
+          frozenState: preStateSnapshot,
+          vitalsUnlocked: false,
+        };
+        activateCurrentBeat();
+        return;
+      }
+
+      if (viewState.mode === 'game_over') {
         renderAll();
         els.prosePane.scrollTop = 0;
         return;
@@ -983,6 +1082,7 @@ async function resumeSavedRun() {
     if (res.state) {
       creation = null;
       viewState = res.state;
+      beatQueue = null;
       pendingOutcome = null;
       rollSession = null;
       lastNotice = res.notice || null;
@@ -1020,6 +1120,23 @@ function buildSubmenuButtons(state) {
         action: { type: 'command', command: `observe ${e.index}` },
       });
     });
+  } else if (currentSubmenu === 'skills' && pc) {
+    pc.features.slice(0, 12).forEach((f) => {
+      btns.push({
+        label: f.name.split(/\s+/).slice(0, 2).join(' '),
+        tooltip: `${f.name}: ${f.description}`,
+        tone: 'accent',
+        action: { type: 'command', command: 'feature' },
+      });
+    });
+    if (pc.classId === 'fanged_deserter' && state.mode === 'combat') {
+      btns.push({
+        label: 'Bite',
+        tooltip: 'Fanged Deserter Bite (DR10, d6 dmg; 1-2 on d6 grants enemy a free counterattack).',
+        tone: 'danger',
+        action: { type: 'command', command: 'bite' },
+      });
+    }
   } else if (currentSubmenu === 'items' && pc) {
     pc.inventory
       .filter((it) => it.canUse)
@@ -1336,7 +1453,15 @@ function renderCreationCenterPane() {
       els.narrationBody.append(p);
       animTargets.push({ node: p, text: txt, isRoll: false });
     });
-    runSequenceAnimation(animTargets);
+    if (skipNextSceneTypewriter) {
+      skipNextSceneTypewriter = false;
+      animTargets.forEach((t) => {
+        t.node.hidden = false;
+        renderHighlightedInto(t.node, t.text);
+      });
+    } else {
+      runSequenceAnimation(animTargets);
+    }
     return;
   }
 
@@ -1354,7 +1479,15 @@ function renderCreationCenterPane() {
     els.narrationBody.append(p1, p2);
     animTargets.push({ node: p1, text: l1, isRoll: !creation.solo });
     animTargets.push({ node: p2, text: l2, isRoll: false });
-    runSequenceAnimation(animTargets);
+    if (skipNextSceneTypewriter) {
+      skipNextSceneTypewriter = false;
+      animTargets.forEach((t) => {
+        t.node.hidden = false;
+        renderHighlightedInto(t.node, t.text);
+      });
+    } else {
+      runSequenceAnimation(animTargets);
+    }
     return;
   }
 
@@ -1412,7 +1545,15 @@ function renderCreationCenterPane() {
     els.narrationBody.append(prompt);
     animTargets.push({ node: prompt, text: promptTxt, isRoll: false });
 
-    runSequenceAnimation(animTargets);
+    if (skipNextSceneTypewriter) {
+      skipNextSceneTypewriter = false;
+      animTargets.forEach((t) => {
+        t.node.hidden = false;
+        renderHighlightedInto(t.node, t.text);
+      });
+    } else {
+      runSequenceAnimation(animTargets);
+    }
     return;
   }
 
@@ -1469,6 +1610,77 @@ function renderCreationCenterPane() {
   }
 }
 
+function renderSubmenuDossier(state) {
+  const pc = state.party[state.activePcIndex];
+  const titles = {
+    skills: `${pc?.name ?? 'Character'} — SKILLS & CLASS SPECIALTIES`,
+    items: `${pc?.name ?? 'Character'} — USABLE ITEMS & RELICS`,
+    cast: `${pc?.name ?? 'Character'} — CARRIED SCROLLS (${pc?.powersRemaining ?? 0}/${pc?.powersMaxToday ?? 0} POWERS LEFT)`,
+    equip: `${pc?.name ?? 'Character'} — EQUIP WEAPON OR SHIELD`,
+    targets: 'CHOOSE TARGET TO ATTACK',
+    observe_targets: 'CHOOSE HOSTILE TO OBSERVE (PRESENCE DR10)',
+    omen_arm: `${pc?.name ?? 'Character'} — ARM OMEN (${pc?.omens ?? 0} LEFT)`,
+    move: `${state.dungeon?.name ?? 'Dungeon'} — CONNECTED PASSAGES`,
+  };
+  els.sceneHeader.textContent = titles[currentSubmenu] || 'SELECT AN OPTION';
+  const wrap = el('div', 'submenu-dossier');
+
+  const addCard = (title, badge, desc) => {
+    const card = el('div', 'submenu-card');
+    const head = el('div', 'submenu-card-head');
+    head.append(el('span', '', title));
+    if (badge) head.append(el('span', 'dim', badge));
+    const body = el('div', 'submenu-card-desc');
+    renderHighlightedInto(body, desc);
+    card.append(head, body);
+    wrap.append(card);
+  };
+
+  if (currentSubmenu === 'skills' && pc) {
+    pc.features.forEach((f, idx) => addCard(`[${idx + 1}] ${f.name}`, f.active ? 'ACTIVE' : 'SPECIALTY', f.description));
+    if (pc.classId === 'fanged_deserter' && state.mode === 'combat') {
+      addCard('Bite', 'COMBAT', 'Fanged Deserter Bite (DR10, d6 damage; 1-2 on d6 grants enemy a free counterattack).');
+    }
+  } else if (currentSubmenu === 'items' && pc) {
+    pc.inventory.filter((it) => it.canUse).forEach((it, idx) => {
+      addCard(`[${idx + 1}] ${it.name}`, it.uses ? `${it.uses} uses` : it.kind.toUpperCase(), it.description);
+    });
+  } else if (currentSubmenu === 'cast' && pc) {
+    pc.scrolls.forEach((sc, idx) => {
+      addCard(`[${idx + 1}] ${sc.name}`, sc.kind.toUpperCase(), sc.description);
+    });
+  } else if (currentSubmenu === 'equip' && pc) {
+    pc.inventory.filter((it) => it.canEquip).forEach((it, idx) => {
+      addCard(`[${idx + 1}] ${it.name}`, it.kind.toUpperCase(), it.description);
+    });
+  } else if ((currentSubmenu === 'targets' || currentSubmenu === 'observe_targets') && state.combat) {
+    state.combat.enemies.filter((e) => e.status === 'active').forEach((e, idx) => {
+      const desc = e.observed
+        ? `${e.hp}/${e.maxHp} HP | Attack DR${e.attackDr} | Defence DR${e.defenceDr} | Armor ${e.armorDie ?? 'none'} | ${e.special || e.attackName}`
+        : `${e.woundTier} (Unobserved — use Observe to reveal exact stats and gain -2 DR on your next attack).`;
+      addCard(`[${idx + 1}] ${e.name}`, e.observed ? 'OBSERVED' : 'UNKNOWN', desc);
+    });
+  } else if (currentSubmenu === 'omen_arm') {
+    addCard('[1] Reduce Damage', '1 OMEN', 'Spend 1 Omen when hit to reduce incoming damage by d6.');
+    addCard('[2] Reroll', '1 OMEN', 'Spend 1 Omen to reroll a failed ability test.');
+    addCard('[3] Neutralize Crit/Fumble', '1 OMEN', 'Cancel a Defence Fumble or an enemy Critical Hit.');
+    addCard('[4] Lower DR by 4', '1 OMEN', 'Lower the DR of your next test by 4.');
+  } else if (currentSubmenu === 'move' && state.dungeon) {
+    state.dungeon.exits.forEach((ex, idx) => {
+      addCard(
+        `[${idx + 1}] ${ex.visited ? ex.label : `Unexplored Passage (Room #${ex.roomId + 1})`}`,
+        ex.locked ? 'LOCKED' : ex.floorDiff ? `FLOOR ${ex.floor}` : ex.visited ? 'VISITED' : 'NEW',
+        `Passage leading from ${state.dungeon.currentRoomLabel} toward ${ex.visited ? ex.label : 'unexplored stone'}.`,
+      );
+    });
+  }
+
+  if (wrap.childElementCount === 0) {
+    wrap.append(el('p', 'dim', 'No options available in this category. Press Back or Esc.'));
+  }
+  els.narrationBody.append(wrap);
+}
+
 function renderCenterPane(state) {
   if (creation) {
     renderCreationCenterPane();
@@ -1476,7 +1688,7 @@ function renderCenterPane(state) {
   }
 
   // Initiative strip in combat
-  if (state.mode === 'combat' && state.combat && state.combat.initiativeOrder.length > 0 && !pendingOutcome) {
+  if (state.mode === 'combat' && state.combat && state.combat.initiativeOrder.length > 0 && !pendingOutcome && !beatQueue) {
     els.initiativeStrip.hidden = false;
     clearEl(els.initiativeStrip);
     els.initiativeStrip.append(el('span', 'dim', `ROUND ${state.combat.round} INITIATIVE:`));
@@ -1494,23 +1706,32 @@ function renderCenterPane(state) {
   els.eventsBody.classList.toggle('rolls-hidden', !showRolls);
 
   const animTargets = [];
+  const beatSuffix = beatQueue && beatQueue.beats.length > 1 ? ` (BEAT ${beatQueue.idx + 1}/${beatQueue.beats.length})` : '';
 
   // Active step-by-step roll session (when Rolls: On)
   if (rollSession) {
     els.sceneHeader.textContent =
-      rollSession.wasCombatStart
-        ? 'AMBUSH / ENCOUNTER — RESOLVING ROLLS'
-        : state.mode === 'combat' && state.combat
-          ? `VIOLENCE — ROUND ${state.combat.round} | ACTING: ${state.party[state.activePcIndex]?.name ?? 'Party'}`
-          : 'RESOLVING FATE';
+      (rollSession.beatTitle
+        ? `${rollSession.beatTitle}${beatSuffix}`
+        : rollSession.wasCombatStart
+          ? 'AMBUSH / ENCOUNTER — RESOLVING ROLLS'
+          : state.mode === 'combat' && state.combat
+            ? `VIOLENCE — ROUND ${state.combat.round} | ACTING: ${state.party[state.activePcIndex]?.name ?? 'Party'}`
+            : 'RESOLVING FATE');
 
+    for (const para of rollSession.beatParagraphs || []) {
+      const p = el('p');
+      p.hidden = true;
+      els.narrationBody.append(p);
+      animTargets.push({ node: p, text: para, isRoll: false });
+    }
     for (const ev of rollSession.pre) {
       const row = el('div', `event-line event-${ev.kind}`);
       row.hidden = true;
       els.eventsBody.append(row);
       animTargets.push({ node: row, text: ev.text, isRoll: false });
     }
-    if (rollSession.pre.length > 0 && animTargets.length > 0) {
+    if (animTargets.length > 0) {
       runSequenceAnimation(animTargets, () => renderRollPromptBox());
     } else {
       renderRollPromptBox();
@@ -1518,14 +1739,21 @@ function renderCenterPane(state) {
     return;
   }
 
-  // CoC Outcome screen pause ("Next")
+  // CoC Story Beat / Outcome screen pause ("Next")
   if (pendingOutcome) {
-    els.sceneHeader.textContent = pendingOutcome.wasCombatStart
-      ? 'AMBUSH / ENCOUNTER BEGINS'
-      : state.mode === 'dungeon' && state.dungeon
-        ? `${state.dungeon.name} — OUTCOME`
-        : `${state.regionName} — OUTCOME`;
+    els.sceneHeader.textContent = pendingOutcome.title
+      ? `${pendingOutcome.title}${beatSuffix}`
+      : pendingOutcome.wasCombatStart
+        ? 'AMBUSH / ENCOUNTER BEGINS'
+        : state.mode === 'dungeon' && state.dungeon
+          ? `${state.dungeon.name} — OUTCOME`
+          : `${state.regionName} — OUTCOME`;
     if (pendingOutcome.alreadyRendered) {
+      (pendingOutcome.paragraphs || []).forEach((txt) => {
+        const p = el('p');
+        renderHighlightedInto(p, txt);
+        els.narrationBody.append(p);
+      });
       if (pendingOutcome.notice) {
         const n = el('div', 'event-line event-notice');
         renderHighlightedInto(n, pendingOutcome.notice);
@@ -1538,6 +1766,12 @@ function renderCenterPane(state) {
       });
       return;
     }
+    (pendingOutcome.paragraphs || []).forEach((txt) => {
+      const p = el('p');
+      p.hidden = true;
+      els.narrationBody.append(p);
+      animTargets.push({ node: p, text: txt, isRoll: false });
+    });
     if (pendingOutcome.notice) {
       const n = el('div', 'event-line event-notice');
       n.hidden = true;
@@ -1550,7 +1784,21 @@ function renderCenterPane(state) {
       els.eventsBody.append(row);
       animTargets.push({ node: row, text: ev.text, isRoll: ev.kind === 'roll' });
     });
-    runSequenceAnimation(animTargets);
+    if (skipNextSceneTypewriter) {
+      skipNextSceneTypewriter = false;
+      animTargets.forEach((t) => {
+        t.node.hidden = false;
+        renderHighlightedInto(t.node, t.text);
+      });
+    } else {
+      runSequenceAnimation(animTargets);
+    }
+    return;
+  }
+
+  // Descriptive Submenu Dossier (Skills, Items, Cast, Equip, Targets, Move)
+  if (currentSubmenu) {
+    renderSubmenuDossier(state);
     return;
   }
 
@@ -1581,7 +1829,15 @@ function renderCenterPane(state) {
         animTargets.push({ node: row, text: ev.text, isRoll: ev.kind === 'roll' });
       });
     }
-    runSequenceAnimation(animTargets);
+    if (skipNextSceneTypewriter) {
+      skipNextSceneTypewriter = false;
+      animTargets.forEach((t) => {
+        t.node.hidden = false;
+        renderHighlightedInto(t.node, t.text);
+      });
+    } else {
+      runSequenceAnimation(animTargets);
+    }
     return;
   }
 
@@ -1618,7 +1874,15 @@ function renderCenterPane(state) {
     animTargets.push({ node: n, text: lastNotice, isRoll: false });
   }
 
-  runSequenceAnimation(animTargets);
+  if (skipNextSceneTypewriter) {
+    skipNextSceneTypewriter = false;
+    animTargets.forEach((t) => {
+      t.node.hidden = false;
+      renderHighlightedInto(t.node, t.text);
+    });
+  } else {
+    runSequenceAnimation(animTargets);
+  }
 }
 
 function buildPaginatedChoiceGrid(items, mapItemToBtn, backFn) {
@@ -2172,17 +2436,24 @@ function renderActionGrid(state) {
       customClick: () => advanceRollSession(true),
     };
   } else if (pendingOutcome) {
-    buttons.push({
+    const hasMoreBeats = beatQueue && beatQueue.idx + 1 < beatQueue.beats.length;
+    buttons = new Array(15).fill(null);
+    buttons[0] = {
       label: 'Next',
-      tooltip: 'Continue to the updated scene (1 / Space / Enter).',
+      tooltip: hasMoreBeats
+        ? `Continue to next beat (${beatQueue.idx + 2}/${beatQueue.beats.length}) (1 / Space / Enter).`
+        : 'Continue to the updated scene (1 / Space / Enter).',
       tone: 'accent',
-      customClick: () => {
-        pendingOutcome = null;
-        lastNotice = null;
-        renderAll();
-        els.prosePane.scrollTop = 0;
-      },
-    });
+      customClick: () => advanceBeatQueue(false),
+    };
+    if (hasMoreBeats) {
+      buttons[14] = {
+        label: 'Skip Beats',
+        tooltip: 'Jump straight past remaining narrative/combat beats to the live scene.',
+        tone: 'muted',
+        customClick: () => advanceBeatQueue(true),
+      };
+    }
   } else if (!state.hasRun) {
     buttons.push({
       label: 'New Delve',
@@ -2220,6 +2491,8 @@ function renderActionGrid(state) {
       tone: 'muted',
       customClick: () => {
         currentSubmenu = null;
+        skipNextSceneTypewriter = true;
+        renderCenterPane(viewState);
         renderActionGrid(viewState);
         setTooltip('');
       },
@@ -2254,8 +2527,9 @@ function renderActionGrid(state) {
         b.customClick();
       } else if (b.submenu) {
         currentSubmenu = b.submenu;
+        renderCenterPane(viewState);
         renderActionGrid(viewState);
-        setTooltip(`Sub-menu: ${b.label}. Select an option or press Back / Esc.`);
+        setTooltip(`Sub-menu: ${b.label}. Review descriptions above, select an option, or press Back / Esc.`);
       } else if (b.action) {
         runAction(b.action);
       }
@@ -2272,23 +2546,47 @@ function applyTheme() {
   }
 }
 
+function renderSituationStrip(s) {
+  if (!els.situationStrip) return;
+  if (creation || !s?.hasRun || !s.situation || s.mode === 'game_over') {
+    els.situationStrip.hidden = true;
+    return;
+  }
+  els.situationStrip.hidden = false;
+  clearEl(els.situationStrip);
+  const items = [
+    ['WHERE', s.situation.where],
+    ['GOAL', s.situation.goal],
+    ['STATUS', s.situation.status],
+  ];
+  for (const [k, v] of items) {
+    const span = el('span', 'sit-item');
+    span.append(el('span', 'sit-key', `${k}:`), el('span', 'sit-val', v));
+    els.situationStrip.append(span);
+  }
+}
+
 function renderTopAndSidebarsOnly() {
   if (!viewState) return;
-  const s = viewState;
+  const currentBeat = beatQueue ? beatQueue.beats[beatQueue.idx] : null;
+  const leftState = beatQueue && !beatQueue.vitalsUnlocked ? beatQueue.frozenState : viewState;
+  const rightState = beatQueue && currentBeat && !currentBeat.showEnemies ? beatQueue.frozenState : viewState;
+
   applyTheme();
   els.topLocation.textContent = creation
     ? `Character Creation (PC ${creation.members.length + 1}/${creation.targetCount})`
-    : s.hasRun
-      ? `${s.regionName}${s.dungeon ? ` / ${s.dungeon.name}` : ''} — Day ${s.calendar?.day ?? 1}`
+    : leftState.hasRun
+      ? `${leftState.regionName}${leftState.dungeon ? ` / ${leftState.dungeon.name}` : ''} — Day ${leftState.calendar?.day ?? 1}`
       : 'No active delve';
-  els.btnMap.disabled = Boolean(creation) || !s.dungeon;
-  els.btnShop.disabled = Boolean(creation) || !s.shop?.available;
-  els.btnSave.disabled = Boolean(creation) || !s.hasRun || s.mode === 'game_over';
+  els.btnMap.disabled = Boolean(creation) || !leftState.dungeon;
+  els.btnShop.disabled = Boolean(creation) || !leftState.shop?.available;
+  els.btnSave.disabled = Boolean(creation) || !viewState.hasRun || viewState.mode === 'game_over';
   els.btnToggleAnim.textContent = animEnabled ? 'Anim: On' : 'Anim: Off';
   els.btnToggleRolls.textContent = showRolls ? 'Rolls: On' : 'Rolls: Off';
 
-  renderSidebarLeft(s);
-  renderSidebarRight(s);
+  renderSituationStrip(leftState);
+  renderSidebarLeft(leftState);
+  renderSidebarRight(rightState);
 }
 
 function renderAll() {
@@ -2688,6 +2986,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && currentSubmenu) {
     e.preventDefault();
     currentSubmenu = null;
+    skipNextSceneTypewriter = true;
+    renderCenterPane(viewState);
     renderActionGrid(viewState);
     setTooltip('');
     return;

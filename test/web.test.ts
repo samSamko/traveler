@@ -8,6 +8,7 @@ import { loadWorldDatabase } from '../src/db/loader.ts';
 import { processPlayerInput } from '../src/engine.ts';
 import { createInitialGameState } from '../src/rules/chargen.ts';
 import { startWebServer } from '../src/web/server.ts';
+import { buildActionBeats, capturePreActionSnapshot } from '../src/web/beats.ts';
 import { buildWebViewState, type WebCharacterView, type WebViewState } from '../src/web/state_view.ts';
 import type { Character } from '../src/types.ts';
 
@@ -20,6 +21,7 @@ test('CoC-Terminal Web UI server serves ANSI assets, per-PC chargen APIs, and dr
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes('id="actionGrid"'));
+    assert.ok(html.includes('id="situationStrip"'));
     assert.ok(html.includes('id="btnToggleAnim"'));
     assert.ok(html.includes('id="btnToggleTheme"'));
     assert.ok(html.includes('id="detailDialog"'));
@@ -41,6 +43,9 @@ test('CoC-Terminal Web UI server serves ANSI assets, per-PC chargen APIs, and dr
     assert.ok(js.includes('renderTopAndSidebarsOnly'));
     assert.ok(js.includes('bioBeatIdx'));
     assert.ok(js.includes('Skip Bio'));
+    assert.ok(js.includes('beatQueue'));
+    assert.ok(js.includes('renderSubmenuDossier'));
+    assert.ok(js.includes('Skip Beats'));
 
     // 2. Initial empty state & chargen tables + rollPrompts
     const emptyJson = (await (await fetch(`${handle.url}/api/state`)).json()) as { state: WebViewState };
@@ -239,4 +244,41 @@ test('Enemy summary masks vitals until combat Observe reveals stats and grants -
   combat.enemies[0].observedBonus = false;
   processPlayerInput(state, world, 'observe 1', true);
   assert.equal(combat.enemies[0].observed, true);
+});
+
+test('Skills opens submenu, situation strip is populated, and combat/room actions split into paced beats', () => {
+  const world = loadWorldDatabase();
+  const state = createInitialGameState(world, { seed: 404, solo: true, classChoices: ['esoteric_hermit'] });
+  state.party.members[0].hp = 20;
+  state.party.members[0].maxHp = 20;
+
+  // Situation strip populated on exploration & Skills opens submenu
+  const expView = buildWebViewState(state, world, false);
+  assert.ok(expView.situation && expView.situation.where.length > 0 && expView.situation.goal.length > 0);
+  const expSkillsBtn = expView.buttons.find((b) => b.label === 'Skills');
+  assert.ok(expSkillsBtn && expSkillsBtn.submenu === 'skills' && !expSkillsBtn.action);
+
+  // Combat Skills button opens submenu instead of firing immediately
+  startCombat(state, world, ['crooked_guard', 'goblin'], false);
+  const combatView = buildWebViewState(state, world, false);
+  const combatSkillsBtn = combatView.buttons.find((b) => b.label === 'Skills');
+  assert.ok(combatSkillsBtn && combatSkillsBtn.submenu === 'skills' && !combatSkillsBtn.action);
+
+  // Beat splitter separates player action, companions, and enemy turns into discrete beats
+  const pre = capturePreActionSnapshot(state);
+  state.lastEvents = [
+    'Vagal summons temporary unclean scroll: Te-le-kin-esis (turns to ash at sunrise).',
+    "Vagal's monkeys swarm Crooked Guard #1 for 3 bite/scratch dmg!",
+    'Crooked Guard #1 collapses under feral monkeys!',
+    '[Roll] Vagal Defend vs Goblin #2: d20(4) + 0 = 4 vs DR12 -> FAIL',
+    'Goblin #2 strikes Vagal for 4 dmg!',
+  ];
+  const beats = buildActionBeats(pre, state, world, 'feature', null);
+  assert.equal(beats.length, 3);
+  assert.equal(beats[0].kind, 'player_action');
+  assert.equal(beats[0].revealVitals, false);
+  assert.equal(beats[1].kind, 'companion');
+  assert.equal(beats[1].revealVitals, false);
+  assert.equal(beats[2].kind, 'enemy_turn');
+  assert.equal(beats[2].revealVitals, true);
 });

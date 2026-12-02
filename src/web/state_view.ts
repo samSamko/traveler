@@ -19,7 +19,7 @@ export interface WebButton {
   tone?: 'default' | 'danger' | 'accent' | 'muted';
   disabled?: boolean;
   action?: WebActionPayload;
-  submenu?: 'targets' | 'observe_targets' | 'omen_max' | 'omen_dr' | 'items' | 'cast' | 'equip' | 'omen_arm' | 'move';
+  submenu?: 'targets' | 'observe_targets' | 'omen_max' | 'omen_dr' | 'items' | 'cast' | 'equip' | 'omen_arm' | 'move' | 'skills';
 }
 
 export interface WebItemView {
@@ -181,6 +181,12 @@ export interface WebViewState {
   chronicle: string[];
   graveyard: ReturnType<typeof loadMetaProfile>;
   narrationParagraphs: string[];
+  situation: {
+    where: string;
+    goal: string;
+    status: string;
+    lead: string;
+  } | null;
   events: Array<{ kind: 'narrative' | 'roll' | 'crit' | 'danger'; text: string }>;
   buttons: WebButton[];
   classes: Array<{ id: string; name: string; description: string }>;
@@ -439,9 +445,9 @@ function buildButtons(state: GameState, activePc: WebCharacterView | undefined):
     if (activePc && activePc.features.length > 0) {
       btns.push({
         id: 'combat_skill',
-        label: 'Skill',
-        tooltip: `Trigger ${activePc.name}'s active class specialty.`,
-        action: { type: 'command', command: 'feature' },
+        label: 'Skills',
+        tooltip: `Inspect and choose from ${activePc.name}'s class specialties before activating.`,
+        submenu: 'skills',
       });
     }
 
@@ -566,6 +572,14 @@ function buildButtons(state: GameState, activePc: WebCharacterView | undefined):
       action: { type: 'command', command: 'look' },
     });
   }
+  if (activePc && activePc.features.length > 0) {
+    btns.push({
+      id: 'util_skills',
+      label: 'Skills',
+      tooltip: `Inspect or trigger ${activePc.name}'s class specialties.`,
+      submenu: 'skills',
+    });
+  }
   if (activePc && activePc.inventory.some((i) => i.canUse)) {
     btns.push({
       id: 'util_items',
@@ -626,6 +640,7 @@ export function buildEmptyWebViewState(world: WorldDatabase, hasSavedRun: boolea
       'Ash drifts across sunken cobblestones while the Two-Headed Basilisk counts down the final seven miseries.',
       'Start a new delve or resume your last surviving company.',
     ],
+    situation: null,
     events: [],
     buttons: [],
     classes: [
@@ -909,6 +924,32 @@ export function buildWebViewState(
       .split(/\n+/)
       .map((s) => s.trim())
       .filter(Boolean),
+    situation: (() => {
+      const secured = c.objectiveSecured || (c.objectiveKind === 'slay_boss' && c.bossSlain);
+      const where =
+        state.mode === 'combat' && dungeonView
+          ? `${dungeonView.name} (Floor ${dungeonView.floor}/${dungeonView.floors}) — ${dungeonView.currentRoomLabel}`
+          : state.mode === 'combat'
+            ? `Road in ${state.currentRegionName}`
+            : dungeonView
+              ? `${dungeonView.name} (Floor ${dungeonView.floor}/${dungeonView.floors}) — ${dungeonView.currentRoomLabel} (${dungeonView.visitedCount}/${dungeonView.totalRooms} rooms)`
+              : c.phase === 'travel'
+                ? `${state.currentRegionName} — Road to ${c.dungeonName} (${c.travelLegsRemaining} leg${c.travelLegsRemaining === 1 ? '' : 's'} left)`
+                : `${state.currentRegionName} — Contract Briefing`;
+      const goal = `${c.objectiveTitle} (${c.rewardSilver}s)`;
+      const status =
+        state.mode === 'combat' && combatView
+          ? `Violence Round ${combatView.round} — ${combatView.enemies.filter((e) => e.status === 'active').length} hostile(s)`
+          : secured
+            ? 'Objective Secured — Return to Entrance'
+            : dungeonView
+              ? `${dungeonView.hasBossKey ? 'Boss Key Held' : 'Key Missing'} | ${dungeonView.puzzleSolved ? 'Vault Open' : 'Vault Sealed'}`
+              : c.phase === 'travel'
+                ? `Patron: ${c.patronName}`
+                : 'Awaiting Departure';
+      const lead = activePc ? `${activePc.name} (${activePc.className})` : 'Company';
+      return { where, goal, status, lead };
+    })(),
     events: state.lastEvents.map((text) => ({ kind: classifyEvent(text), text })),
     buttons: buildButtons(state, activePc),
     classes: [

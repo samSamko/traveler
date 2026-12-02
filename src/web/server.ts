@@ -15,6 +15,7 @@ import {
   type CustomCharacterChoices,
 } from '../rules/chargen.ts';
 import { DEFAULT_SAVE_DIR, loadGame, recordRunCompletion, saveGame } from '../save.ts';
+import { buildActionBeats, capturePreActionSnapshot } from './beats.ts';
 import {
   buildEmptyWebViewState,
   buildWebViewState,
@@ -319,7 +320,9 @@ export function createWebAppServer(options?: {
         }
 
         const wasGameOver = activeState.mode === 'game_over';
+        const pre = capturePreActionSnapshot(activeState);
         const out = processPlayerInput(activeState, world, inputCmd, true);
+        const beats = buildActionBeats(pre, activeState, world, inputCmd, out.immediateText ?? null);
 
         if (!wasGameOver && activeState.mode === 'game_over') {
           const outcome = activeState.calendar.worldEnded ? 'apocalypse' : 'tpk';
@@ -331,6 +334,7 @@ export function createWebAppServer(options?: {
         sendJson(res, 200, {
           state: currentView(),
           notice: out.immediateText ?? null,
+          beats,
         });
         return;
       }
