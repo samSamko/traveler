@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Dying World // Terminal Chronicle</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-tag">[CHRONICLE]</span>
+        <span id="topLocation" class="top-location">Awaiting Company...</span>
+      </div>
+      <nav class="topbar-nav" aria-label="Utility Panels">
+        <button type="button" class="top-btn" data-modal="character" title="Full character sheet, bio summary, traits &amp; chronicle">Character</button>
+        <button type="button" class="top-btn" data-modal="equipment" title="Equipped gear, inventory descriptions, equip/use/give/drop">Equipment</button>
+        <button type="button" class="top-btn" data-modal="skills" title="Class features, scrolls &amp; powers with full descriptions">Skills</button>
+        <button type="button" class="top-btn" data-modal="map" id="btnMap" title="Fog-of-war dungeon map">Map</button>
+        <button type="button" class="top-btn" data-modal="shop" id="btnShop" title="Quartermaster buy, sell, repair &amp; hospice">Shop</button>
+        <button type="button" class="top-btn" data-modal="calendar" title="Calendar of Nechrubel, triggered Miseries &amp; world rules">Calendar</button>
+        <button type="button" class="top-btn" data-modal="graveyard" title="Past runs, survivors &amp; fallen">Graveyard</button>
+        <button type="button" class="top-btn" id="btnToggleTheme" title="Switch between Dark terminal and faded Light mode">Theme: Dark</button>
+        <button type="button" class="top-btn" id="btnToggleAnim" title="Toggle inline dice &amp; typewriter animations">Anim: On</button>
+        <button type="button" class="top-btn" id="btnToggleRolls" title="Show or hide inline dice roll math">Rolls: On</button>
+        <button type="button" class="top-btn" id="btnSave" title="Save active run to disk">Save</button>
+        <button type="button" class="top-btn top-btn-accent" id="btnNewRun" title="Enter character creation wizard">New Run</button>
+      </nav>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <aside class="sidebar-left" aria-label="Party and Character Stats">
+        <div class="panel-block" id="partyRosterBlock">
+          <div class="block-title">PARTY</div>
+          <div id="partyRoster" class="party-roster"></div>
+        </div>
+
+        <div class="panel-block" id="activeStatsBlock">
+          <div class="block-title" id="activePcHeader">CHARACTER</div>
+          <div id="coreStats" class="stats-list"></div>
+          <div class="block-subtitle">COMBAT</div>
+          <div id="combatStats" class="stats-list"></div>
+          <div id="gearSummary" class="gear-summary"></div>
+        </div>
+
+        <div class="panel-block sidebar-footer" id="worldFooter">
+          <div class="block-title">WORLD</div>
+          <div id="worldStats" class="world-stats"></div>
+        </div>
+      </aside>
+
+      <section class="center-column" aria-label="Narration and Actions">
+        <div class="initiative-strip" id="initiativeStrip" hidden></div>
+
+        <div class="prose-scroll" id="prosePane" tabindex="0" aria-label="Scene Narrative (Click or press Space to skip animation)">
+          <div id="sceneHeader" class="scene-header"></div>
+          <div id="narrationBody" class="narration-body"></div>
+          <div id="eventsBody" class="events-body"></div>
+        </div>
+
+        <div class="tooltip-bar" id="tooltipBar" role="status" aria-live="polite">
+          Hover or focus an action button for details. Hotkeys: 1-5, Q-T, A-G. Click text or Space to skip animation.
+        </div>
+
+        <div class="action-grid" id="actionGrid" aria-label="Actions"></div>
+      </section>
+
+      <aside class="sidebar-right" id="sidebarRight" aria-label="Active Enemies" hidden>
+        <div class="panel-block">
+          <div class="block-title" id="enemyHeader">HOSTILES (CLICK TO INSPECT)</div>
+          <div id="enemyList" class="enemy-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="detailDialog" closedby="any" aria-labelledby="detailDialogTitle">
+    <div class="dialog-head">
+      <h1 id="detailDialogTitle">Details</h1>
+      <form method="dialog">
+        <button type="submit" class="dialog-close">Close [Esc]</button>
+      </form>
+    </div>
+    <div id="detailDialogBody" class="dialog-body"></div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

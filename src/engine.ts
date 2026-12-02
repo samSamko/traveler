@@ -5,6 +5,7 @@ import {
   canParleyInCombat,
   finishCombatIfEnded,
   resolveAllActiveEnemyTurns,
+  resolveCombatObserve,
   resolveCombatParley,
   resolvePcAttack,
   syncActiveCombatTurnPc,
@@ -444,6 +445,16 @@ export function processPlayerInput(
       }
       if (activeEnemyIdx >= 0) {
         logs.push(...resolvePcAttack(state, pcIdx, activeEnemyIdx, { isFangedBite: true }));
+      }
+    } else if (lower === 'observe' || lower.startsWith('observe ')) {
+      const arg = lower.replace('observe', '').trim();
+      const req = arg ? Number.parseInt(arg, 10) - 1 : -1;
+      const targetIdx =
+        !Number.isNaN(req) && req >= 0 && combat.enemies[req]?.status === 'active'
+          ? req
+          : activeEnemyIdx;
+      if (targetIdx >= 0) {
+        logs.push(...resolveCombatObserve(state, pcIdx, targetIdx));
       }
     } else if (lower === 'parley') {
       if (!canParleyInCombat(state)) {

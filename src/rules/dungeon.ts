@@ -10,6 +10,7 @@ import type {
 import { rollDie } from '../dice.ts';
 import { triggerSpecificOrRandomMisery } from './calendar.ts';
 import { DUNGEON_RIDDLES } from '../gm/narration.ts';
+import { formatDwellerPhrase, titleCaseDungeonName } from '../gm/prose.ts';
 
 interface SynthesizedNode {
   id: number;
@@ -372,7 +373,7 @@ export function generateProceduralDungeon(
   const name = state.activeContract?.dungeonName || (() => {
     const a = pickFrom(t.nameFirst, state);
     const b = pickFrom(t.nameSecond, state);
-    return `The ${a} ${b}`;
+    return titleCaseDungeonName(a, b);
   })();
 
   const statusRoll = rollDie(6, state);
@@ -471,7 +472,8 @@ export function generateProceduralDungeon(
     const interactables: RoomInteractable[] = [];
     const sampleFlavor = pickFrom(t.sampleRooms, state);
     const trapFlavor = pickFrom(t.trapsAndDevilry, state);
-    let feature = `${sampleFlavor}. ${bp.id % 3 === 1 ? distinctiveFeature : `Faint traces of ${dwellers.toLowerCase()} mark the stone.`}`;
+    const dwellerPhrase = formatDwellerPhrase(dwellers);
+    let feature = `${sampleFlavor}. ${bp.id % 3 === 1 ? distinctiveFeature : `Faint traces of ${dwellerPhrase} mark the stone.`}`;
     let trap: string | null = null;
     let corpsesRemaining = rollDie(4, state) === 1 ? 1 : 0;
     const enemyIds: string[] = [];
@@ -479,39 +481,39 @@ export function generateProceduralDungeon(
     if (bp.role === 'entrance') {
       const entVar = rollDie(4, state);
       if (entVar === 1) {
-        feature = `Stale air stirs beneath a swaying oil lantern (${sampleFlavor.toLowerCase()}). Pale-violet moths flap over black water; signs of "${dwellers.toLowerCase()}" lead inward.`;
+        feature = `Stale cellar air rises around your ankles beneath a rusted lantern swaying on a knotted chain. The masonry bears unmistakable marks of ${sampleFlavor.toLowerCase()}, while pale-violet moths flutter lazily over a stagnant black puddle and fresh signs of ${dwellerPhrase} lead deeper inside.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'butterflies', label: 'Eat the black-violet moths/butterflies (+d6 HP)', used: false });
       } else if (entVar === 2) {
-        feature = `Rainwater trickles down cracked steps into a cracked stone basin (${sampleFlavor.toLowerCase()}). Chalk arrows warn of ${dwellers.toLowerCase()}.`;
+        feature = `Cold rainwater sheets down cracked entry steps and collects inside a chipped stone basin. The threshold shows worn traces of ${sampleFlavor.toLowerCase()}, and hurried chalk arrows scratched near the floor warn of ${dwellerPhrase} lurking further in.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'pump', label: 'Cup and drink cold rainwater from the threshold basin (+d4 HP)', used: false });
       } else if (entVar === 3) {
-        feature = `A half-collapsed gatehouse smells of wet ash (${sampleFlavor.toLowerCase()}). A pilgrim's corpse slumps beside a shattered wax shrine.`;
+        feature = `A half-collapsed gatehouse opens into damp shadow reeking of wet ash and ${sampleFlavor.toLowerCase()}. Against the lee wall slumps the stiff body of a pilgrim beside a shattered tallow shrine whose candles melted into grey stalactites.`;
         corpsesRemaining = 1;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'shrine_offering', label: 'Leave 10s or pray at the threshold shrine (Presence DR12)', used: false });
       } else {
-        feature = `Iron rungs descend into slick gloom (${sampleFlavor.toLowerCase()}); scavengers scratched frantic notes across the doorframe beside dead moths.`;
+        feature = `Greasy iron rungs descend into slick subterranean gloom marked by ${sampleFlavor.toLowerCase()}. Earlier scavengers left frantic warnings gouged into the doorframe above a mound of stripped bones and crushed moth wings.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'ossuary_loot', label: 'Search the scavenger bones piled at the entrance (d6)', used: false });
       }
     } else if (bp.role === 'dining_hall') {
       const dhVar = rollDie(3, state);
       feature =
         dhVar === 1
-          ? `Warm and rotten-smelling (${sampleFlavor.toLowerCase()}); a twenty-chair table is set with empty mugs while a grey-skinned catatonic elder stares at the wall.`
+          ? `Warm, sour air hangs heavy across a sagging banqueting chamber scarred by ${sampleFlavor.toLowerCase()}. Twenty crooked chairs surround a splintered table laid with empty tin mugs, where a grey-skinned, catatonic elder sits staring unblinking at the sweating wall.`
           : dhVar === 2
-            ? `Guttering tallow stubs drip across a tilted oak trestle (${sampleFlavor.toLowerCase()}); a silent toothless elder clutches a cracked pewter spoon.`
-            : `Tattered wedding banners rot above cracked benches (${sampleFlavor.toLowerCase()}), where a motionless elder blinks slowly beside congealed stew.`;
+            ? `Guttering tallow stubs throw trembling shadows across a tilted oak trestle amid ${sampleFlavor.toLowerCase()}. At the head of the board sits a silent, toothless elder whose gnarled fingers still clutch a cracked pewter spoon.`
+            : `Tattered funeral banners hang in moldy strips above rotten benches and ${sampleFlavor.toLowerCase()}. A motionless elder blinks slowly beside bowls of cold, congealed grey stew, paying your footsteps no mind.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'feast_table', label: 'Seat the party at the table with the silent elder', used: false });
     } else if (bp.role === 'library') {
       const libVar = rollDie(3, state);
       feature =
         libVar === 1
-          ? `Cool, smoky air (${sampleFlavor.toLowerCase()}); frantic unknown script fills towering shelves beside a clay vase and three motionless skeletons.`
+          ? `Cool, smoky drafts stir towering shelves of warped timber amidst ${sampleFlavor.toLowerCase()}. Margins packed with frantic, cramped handwriting spill from open ledgers beside a cracked clay urn and three motionless skeletons slumped in their chairs.`
           : libVar === 2
-            ? `Sodden vellum pages carpet the floor (${sampleFlavor.toLowerCase()}); chained brass folios rattle faintly beside slumped scribes.`
-            : `Charred scrolls line iron pigeonholes (${sampleFlavor.toLowerCase()}); black ink still seeps down the spine of a crooked lectern.`;
+            ? `Sodden vellum pages carpet the damp flagstones around ${sampleFlavor.toLowerCase()}. Heavy iron-chained folios rattle faintly in the draft beside slumped scribes whose inkwells dried to black crust decades ago.`
+            : `Charred scrolls and brittle bindings line iron pigeonholes scarred by ${sampleFlavor.toLowerCase()}. Fresh black ink still seeps slowly down the cracked spine of a crooked lectern at the center of the aisle.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'bookshelf', label: 'Study the frenzied books closely (d4)', used: false });
     } else if (bp.role === 'guard_post') {
-      feature = `Blazing hearth and greasy stools (${sampleFlavor.toLowerCase()}); cursed watchmen gnaw bone-scraps beside iron keyrings.`;
+      feature = `A guttering hearth spits oily sparks across greasy stools and scarred weapon racks amid ${sampleFlavor.toLowerCase()}. Gaunt watchmen hunch over bone-scraps and dented flagons, iron keyrings jingling at their belts as they snap their heads toward the doorway.`;
       const gCount = rollDie(2, state) + 1;
       for (let g = 0; g < gCount; g += 1) {
         enemyIds.push(g === 0 ? 'crooked_guard' : pickFrom(dwellerCreatures, state));
@@ -521,10 +523,10 @@ export function generateProceduralDungeon(
       const cellVar = rollDie(3, state);
       feature =
         cellVar === 1
-          ? `Repulsive stench of gore (${sampleFlavor.toLowerCase()}); emaciated mad prisoners press trembling fingers through iron bars.`
+          ? `A thick stench of sour straw and dried gore clings to iron-barred alcoves marked by ${sampleFlavor.toLowerCase()}. Emaciated prisoners press trembling, grime-blackened fingers between the rusted bars, whispering over one another in ragged cadence.`
           : cellVar === 2
-            ? `Rusting oubliette grates rattle underfoot (${sampleFlavor.toLowerCase()}); hollow-eyed captives whisper feverish secrets from the dark.`
-            : `Splintered cages hang two feet off wet stone (${sampleFlavor.toLowerCase()}), choked with straw, teeth, and frantic hands.`;
+            ? `Rusting oubliette grates rattle under your boots beside stone walls scarred by ${sampleFlavor.toLowerCase()}. From the dark beneath the iron crossbars, hollow-eyed captives hiss feverish rumors and beg for steel or mercy.`
+            : `Splintered wooden cages hang two feet above wet flagstones amid ${sampleFlavor.toLowerCase()}, their bottoms choked with damp straw, loose teeth, and reaching hands that twitch toward your lantern light.`;
       corpsesRemaining = Math.max(1, corpsesRemaining);
       if (rollDie(2, state) === 1) {
         enemyIds.push('mad_prisoner');
@@ -534,89 +536,89 @@ export function generateProceduralDungeon(
       const corVar = rollDie(3, state);
       feature =
         corVar === 1
-          ? `Dark and cold (${sampleFlavor.toLowerCase()}); bland landscape paintings line the wall above suspiciously angular floor seams.`
+          ? `A cold, narrow gallery stretches into dimness amid ${sampleFlavor.toLowerCase()}. Faded, joyless landscape paintings hang crookedly along the damp stone above suspiciously straight, hair-thin seams cut across the floor.`
           : corVar === 2
-            ? `Slick slate flagstones slant toward an iron grate (${sampleFlavor.toLowerCase()}), watched by peeling portraits with gouged eyes.`
-            : `Narrow brick arches groan overhead (${sampleFlavor.toLowerCase()}); fine tripwire dust glints along cracked mortar.`;
+            ? `Slick slate flagstones slant gently toward an iron floor grate surrounded by ${sampleFlavor.toLowerCase()}. Peeling oil portraits with their eyes gouged clean through watch from both sides of the passage.`
+            : `Low brick arches groan overhead where ${sampleFlavor.toLowerCase()} stains the vaulting. Fine pale dust coats the mortar, catching the faint glint of taut wire stretched ankle-high across the flagstones.`;
       trap = `Hidden pit-trap (${trapFlavor.toLowerCase()}) dropping into lower crawlway`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'pit_trap', label: 'Inspect the paintings and floor seams (Presence DR14)', used: false });
     } else if (bp.role === 'pump_room') {
       const pumpVar = rollDie(3, state);
       feature =
         pumpVar === 1
-          ? `Subtle sulfur reek (${sampleFlavor.toLowerCase()}); a rusted hand-pump drips muddy liquid beside an iron hatch above ${bossDef.name}'s lair.`
+          ? `A sharp metallic sulfur reek lingers around ${sampleFlavor.toLowerCase()}. A corroded iron hand-pump drips muddy water into a stone trough beside a bolted floor hatch whose seams radiate dry heat from ${bossDef.name}'s lair below.`
           : pumpVar === 2
-            ? `Hissing copper pipes sweat grease (${sampleFlavor.toLowerCase()}) around a crank-cistern and a bolted floor-hatch descending toward ${bossDef.name}.`
-            : `An overturned water-wheel ticks slowly in black bilge (${sampleFlavor.toLowerCase()}), flanking a rusted hatchway down into heat and smoke.`;
+            ? `Hissing copper pipes sweat dark grease across walls marked by ${sampleFlavor.toLowerCase()}. Beside a heavy crank-cistern sits an iron floor hatch leading straight down toward ${bossDef.name}'s domain.`
+            : `A jammed wooden water-wheel ticks slowly inside black bilge amid ${sampleFlavor.toLowerCase()}, flanking a rusted hatchway that vents soot and muffled bellows from the depths below.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'pump', label: 'Drink muddy liquid from the rusty pump (+d4 HP)', used: false });
       interactables.push({ id: `int_${bp.id}_2`, kind: 'hatch', label: 'Descend the rusted hatch stepladder directly below', used: false });
     } else if (bp.role === 'chain_room') {
-      feature = `Dimly lit, weirdly chilly and windy (${sampleFlavor.toLowerCase()}); hooked meat-chains sway over bloody tracks.`;
+      feature = `An unnatural, biting draft whistles through a vaulted slaughter-loft scarred by ${sampleFlavor.toLowerCase()}. Heavy iron meat-chains and rusted hooks sway lazily from the rafters above dark, dragged tracks smeared across the stone.`;
       if (rollDie(3, state) === 1) {
         enemyIds.push(pickFrom(dwellerCreatures, state));
       }
     } else if (bp.role === 'hazard_rim') {
-      feature = `${hazard.name}: ${hazard.description} Gems glitter inside the far rock wall (${sampleFlavor.toLowerCase()}).`;
+      feature = `The masonry breaks open onto the brink of ${hazard.name}. ${hazard.description} Across the slick ledge, where ${sampleFlavor.toLowerCase()} coats the rock, pale uncut gems catch your lantern light deep in the far stone wall.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'hazard_cross', label: `Wrench gems & brave ${hazard.name} (${hazard.testAbility.toUpperCase()} DR${hazard.testDr})`, used: false });
     } else if (bp.role === 'tight_tunnel') {
-      feature = `A suffocating crawlway through sweating earth (${sampleFlavor.toLowerCase()}). Heavy armor cannot squeeze through.`;
+      feature = `The passage collapses into a suffocating crawlway bored through sweating clay and ${sampleFlavor.toLowerCase()}. Jagged roots and wet stone scrape shoulders and packs alike—anyone wearing heavy iron plate will wedge fast.`;
     } else if (bp.role === 'rival_sanctuary') {
-      feature = `${rival.name}: ${rival.leaderName} sits beside a smoky brazier (${rival.appearance}).`;
+      feature = `Tucked behind damp stonework lies the hidden camp of ${rival.name}. Beside a smoking iron brazier sits ${rival.leaderName}—${rival.appearance.charAt(0).toLowerCase() + rival.appearance.slice(1)} Quiet followers watch your hands from the shadows.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'rival_camp', label: `Speak with ${rival.leaderName} or accept ${rival.brewName}`, used: false });
     } else if (bp.role === 'puzzle_statue') {
       if (puzzleKind === 'socket_statue') {
-        feature = `${statue.name}: ${statue.description}`;
+        feature = `Dominating the cold chamber stands ${statue.name}. ${statue.description} Faint seam-lines in the stone behind the pedestal betray a sealed inner chamber.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'statue_socket', label: `Examine the idol & socket (${statue.socketItemName})`, used: false });
       } else if (puzzleKind === 'inscription_cipher') {
-        feature = `${statue.name} stands carved with rotating Verhu cipher-wheels (${sampleFlavor.toLowerCase()}). Clues hidden across the dungeon lower its DR.`;
+        feature = `Beside a seamless vault wall rises ${statue.name}, its stone ribs inlaid with heavy rotating cipher-wheels amid ${sampleFlavor.toLowerCase()}. Matching notches and tallies hidden across the ruin would make turning them far safer.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'inscription_cipher', label: `Decipher ${statue.name}'s rotating cipher-wheels (Presence DR12)`, used: false });
       } else if (puzzleKind === 'blood_altar') {
-        feature = `${statue.name} looms above a cracked drainage basin crying out for living blood (${sampleFlavor.toLowerCase()}).`;
+        feature = `Darkened stone surrounds ${statue.name}, looming over a cracked drainage basin stained rust-brown amid ${sampleFlavor.toLowerCase()}. Dry channels run straight from the bowl into the hidden hinges of a sealed vault wall.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'blood_altar', label: `Feed living blood to ${statue.name} (-d4 HP or Toughness DR12) to unseal the door`, used: false });
       } else if (puzzleKind === 'riddle_door') {
-        feature = `A bolted iron barrier carved with ${statue.name}'s weeping face blocks the hidden sanctum (${sampleFlavor.toLowerCase()}).`;
+        feature = `A heavy bolted iron barrier seals the inner wall, cast with the weeping visage of ${statue.name} amidst ${sampleFlavor.toLowerCase()}. Three worn iron levers wait below an inscription hammered deep into the lintel.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'riddle_door', label: `Read & answer ${statue.name}'s riddle-door (or brute-force Strength DR14)`, used: false });
       } else {
-        feature = `${statue.name} holds twin tarnished bronze scales beside a seamless stone slab (${sampleFlavor.toLowerCase()}).`;
+        feature = `Flanked by ${sampleFlavor.toLowerCase()}, ${statue.name} extends twin tarnished bronze weighing pans beside a seamless stone slab. Counterweight chains vanish into the ceiling, waiting for silver, plunder, or brute force to tip them level.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'offering_scale', label: `Tip the offering scales (15s, treasure, or Strength DR14)`, used: false });
       }
     } else if (bp.role === 'stairwell_down') {
-      feature = `Slick spiral stone steps descend into freezing black gloom (${sampleFlavor.toLowerCase()}). ${hazard.name} fumes drift upward from the lower level.`;
+      feature = `Slick spiral steps carved from dark basalt plunge steeply into colder air marked by ${sampleFlavor.toLowerCase()}. Corroded iron banisters sweat grease as thick fumes from ${hazard.name} drift steadily up from the lower level.`;
     } else if (bp.role === 'locked_vault') {
       const obj = state.activeContract;
       if (obj && obj.objectiveKind !== 'slay_boss' && obj.objectiveKind !== 'sabotage') {
-        feature = `Confined torchlit sanctum behind the secret stone door. Inside lies ${obj.targetName}.`;
+        feature = `Beyond the parted stone lies a tight, torchlit inner sanctum untouched by the damp outside. Quiet and close, the chamber holds what you were sent to find — ${obj.targetName}.`;
         interactables.push({ id: `int_${bp.id}_1`, kind: 'objective', label: `Claim / extract ${obj.targetName}`, used: false });
       } else {
-        feature = 'Confined torchlit sanctum behind the secret stone door. A bone reliquary gleams with gold, scrolls, and occult relics.';
+        feature = 'Beyond the parted stone lies a tight, torchlit inner sanctum untouched by the damp outside. Upon a blackened bier gleams a bone-and-brass reliquary packed with tarnished gold, sealed scrolls, and strange curios.';
         interactables.push({ id: `int_${bp.id}_1`, kind: 'ransack', label: 'Loot the secret sanctum reliquary', used: false });
       }
     } else if (bp.role === 'ritual_sanctum') {
       const targetName = state.activeContract?.targetName ?? 'the blasphemous altar';
-      feature = `Blackened ritual chamber pulsing with rot (${distinctiveFeature.toLowerCase()}). At its center stands ${targetName}.`;
+      feature = `Scorched stone and wet soot frame a blackened ritual nave dominated by ${distinctiveFeature.toLowerCase()}. At the heart of the smeared chalk circles stands ${targetName}, humming faintly with foul heat.`;
       enemyIds.push(pickFrom(dwellerCreatures, state));
       interactables.push({ id: `int_${bp.id}_1`, kind: 'sabotage_altar', label: `Sabotage / shatter ${targetName} (Strength DR12)`, used: false });
     } else if (bp.role === 'ossuary') {
-      feature = `Ceiling-high marrow bones and cracked skulls (${sampleFlavor.toLowerCase()}).`;
+      feature = `Ceiling-high stacks of yellowed femurs and cracked skulls crowd narrow aisles scarred by ${sampleFlavor.toLowerCase()}. Loose teeth skitter softly whenever your boots disturb the dry marrow dust.`;
       corpsesRemaining = Math.max(1, corpsesRemaining);
       if (rollDie(2, state) === 1) {
         enemyIds.push('slumbering_skeleton');
       }
       interactables.push({ id: `int_${bp.id}_1`, kind: 'ossuary_loot', label: 'Sift through the bone-piles for clues or relics (d6)', used: false });
     } else if (bp.role === 'shrine') {
-      feature = `A soot-stained shrine to the Two-Headed Basilisk (${sampleFlavor.toLowerCase()}).`;
+      feature = `A soot-stained wayside chapel to the Two-Headed Basilisk hunches amid ${sampleFlavor.toLowerCase()}. Tarnished alms bowls and melted wax stubs surround a chipped stone relief whose twin heads stare into the dark.`;
       interactables.push({ id: `int_${bp.id}_1`, kind: 'shrine_offering', label: 'Leave 10s or pray at the shrine (Presence DR12)', used: false });
     } else if (bp.role === 'trap_gallery') {
-      feature = `Narrow stonework lined with brass apertures and stained tiles (${sampleFlavor.toLowerCase()}).`;
+      feature = `Narrow dressed stonework tightens into a suspiciously clean corridor marred only by ${sampleFlavor.toLowerCase()}. Dark brass slits puncture the mortar at chest height above uneven, blood-stained floor tiles.`;
       trap = trapFlavor;
       if (rollDie(3, state) === 1) {
         enemyIds.push(pickFrom(dwellerCreatures, state));
       }
     } else if (bp.role === 'debris_room') {
-      feature = `Very stale and frowst (${sampleFlavor.toLowerCase()}); trash and gnawed bones mound chest-high.`;
+      feature = `Stale, choking air fills a collapsed cellar chute marked by ${sampleFlavor.toLowerCase()}. Broken timber, rags, and gnawed bones mound chest-high against the weeping masonry.`;
       corpsesRemaining = Math.max(1, corpsesRemaining);
     } else if (bp.role === 'boss_lair') {
-      feature = `Sooty and scorching hot beneath ${hazard.name} fumes (${distinctiveFeature.toLowerCase()}). ${bossDef.name} rules here amid hanging flesh and twin hearths.`;
+      feature = `Blistering soot and fumes from ${hazard.name} roll beneath low vaulted arches twisted by ${distinctiveFeature.toLowerCase()}. Amid hanging carcasses and twin roaring hearths waits ${bossDef.name}, master of these depths, turning toward you with cold intent.`;
       enemyIds.push(bossEntry.id);
     }
 
@@ -742,7 +744,7 @@ export function generateProceduralDungeon(
     const truths = [
       puzzleHint,
       `Something monstrous (${world.creaturesById[hazard.apexCreatureId]?.name ?? 'an apex horror'}) hungers inside ${hazard.name}!`,
-      `${dwellers} infest ${name} while ${bossDef.name} holds the iron key.`,
+      `The halls of ${name} belong to ${formatDwellerPhrase(dwellers)}, while ${bossDef.name} holds the iron key.`,
     ];
     const falsehoods = [
       'Toxic fumes leak from every crack in the first hall, driving all who breathe them mad.',

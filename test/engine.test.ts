@@ -16,7 +16,7 @@ import {
 import { improveCharacter } from '../src/rules/advancement.ts';
 import { getActiveMiseryEffects, rollDawnMisery, triggerSpecificOrRandomMisery } from '../src/rules/calendar.ts';
 import { grantBeastToPc } from '../src/rules/class_features.ts';
-import { createInitialGameState, generateCharacter } from '../src/rules/chargen.ts';
+import { buildCharacterBioSummary, createInitialGameState, generateCharacter } from '../src/rules/chargen.ts';
 import { generateProceduralDungeon, verifyDungeonSolvable } from '../src/rules/dungeon.ts';
 import { castScroll } from '../src/rules/powers.ts';
 import { advanceWorldHours, catchBreath, fullNightsRest } from '../src/rules/rest.ts';
@@ -412,7 +412,7 @@ test('Opening Fate unifies with Contract #1, Seer omens hide truth tags, and cla
 
   // 1. Contract #1 uses rolled Contact and Spark
   assert.equal(state.activeContract.patronName, state.hook.who);
-  assert.ok(state.activeContract.patronHook.includes(state.hook.spark));
+  assert.ok(state.activeContract.patronHook.toLowerCase().includes(state.hook.spark.toLowerCase()));
 
   // 2. Seer prophecies do NOT leak (true)/(false)/(uncertain)
   for (const p of state.activeContract.prophecies) {
@@ -622,7 +622,7 @@ test('Contracts hook into PC specifics, offer class-specific briefing actions, w
     const st = createInitialGameState(world, { seed: 404, solo: true, classChoices: [cid] });
     initializeOpeningScene(st, world);
     assert.ok(st.activeContract.personalHookNote && st.activeContract.personalHookNote.length > 10);
-    assert.ok(st.pendingNarration.includes('Personal Stake:'));
+    assert.ok(st.pendingNarration.includes(st.activeContract.personalHookNote));
     const classOpt = st.pendingChoiceOptions.find((o) => o.actionId.startsWith('briefing_class_'));
     assert.ok(classOpt, `Expected class-specific briefing action for ${cid}`);
     const logs = resolveChoiceOption(st, world, classOpt);
@@ -645,7 +645,7 @@ test('Contracts hook into PC specifics, offer class-specific briefing actions, w
   processPlayerInput(st2, world, 'leave dungeon', true);
   assert.equal(st2.activeContract.contractNumber, 3);
   assert.ok(st2.activeContract.basiliskDemand && st2.activeContract.basiliskDemand.length > 5);
-  assert.ok(st2.pendingNarration.includes("Basilisks' Demand"));
+  assert.ok(st2.pendingNarration.includes(st2.activeContract.basiliskDemand));
 });
 
 test('Quartermaster sell, Boss trophy drops, Calendar Misery rules, Occult Treasures, Beasts & Combat targeting', () => {
@@ -901,7 +901,8 @@ test('Contract sizes (small/medium/large 2-floor), look/revisit, riddles, offeri
   state.activeContract.vignetteResolved = false;
   buildProceduralScene(state, world);
   assert.ok(state.activeContract.activeVignetteId, 'Travel should roll a road vignette');
-  assert.ok(state.pendingNarration.includes('Roadside Encounter:'));
+  assert.ok(!state.pendingNarration.includes('Roadside Encounter:'), 'Vignette should not prepend colon label');
+  assert.ok(state.pendingChoiceOptions.some((o) => o.actionId === 'vignette_act'));
   const bypassOpt = state.pendingChoiceOptions.find((o) => o.actionId === 'vignette_bypass')!;
   resolveChoiceOption(state, world, bypassOpt);
   assert.equal(state.activeContract.vignetteResolved, true);
@@ -915,4 +916,76 @@ test('Contract sizes (small/medium/large 2-floor), look/revisit, riddles, offeri
   com.round = 2;
   const round2Hud = getGameScreenParts(state, true).beforeNarration;
   assert.ok(!round2Hud.includes('DR, Armor & Combat Modifier Tables'), 'DR table should hide after Round 1');
+});
+
+test('Prose normalization removes colon-splices, double periods, and pronoun collisions across all traits, classes, and briefings', () => {
+  const world = loadWorldDatabase();
+  const classes: ClassId[] = [
+    'classless',
+    'fanged_deserter',
+    'gutterborn_scum',
+    'esoteric_hermit',
+    'wretched_royalty',
+    'heretical_priest',
+    'occult_herbmaster',
+  ];
+
+  // Exhaustive sweep over all 20 entries in terribleTraits, brokenBodies, badHabits, troublingTales & all 36 class origins
+  const openingFirstSentences = new Set<string>();
+  for (let i = 0; i < 36; i += 1) {
+    const classId = classes[i % classes.length];
+    const rng = { rngState: (i + 1) * 911 };
+    const pc = generateCharacter(world, classId, rng, 1);
+    const cls = classId === 'classless' ? null : world.classesById[classId];
+    if (cls && cls.origins.length > 0) {
+      const originEntry = cls.origins[i % cls.origins.length];
+      pc.traits.origin = `${cls.originsTitle}: ${originEntry.text}`;
+    }
+    pc.traits.terrible = [
+      world.terribleTraits[i % 20].text,
+      world.terribleTraits[(i + 7) % 20].text,
+    ];
+    pc.traits.brokenBody = world.brokenBodies[i % 20].text;
+    pc.traits.badHabit = world.badHabits[i % 20].text;
+    pc.traits.troublingTale = world.troublingTales[i % 20].text;
+
+    const bio = buildCharacterBioSummary(pc, { rngState: (i + 1) * 1777 });
+    assert.equal(pc.bioBeats?.length, 3, `PC ${i} should have 3 story beats`);
+    for (const beat of pc.bioBeats ?? []) {
+      assert.equal(beat.paragraphs.length, 3, `Each story beat for PC ${i} should have 3 paragraphs`);
+    }
+    assert.equal(bio.split(/\n\n/).length, 9, `Bio ${i} should have 9 paragraphs (3 beats x 3 paragraphs)`);
+    assert.ok(bio.includes(pc.name), `Bio ${i} should include PC name`);
+    assert.ok(!bio.includes('..'), `Bio ${i} contains double period: ${bio}`);
+    assert.ok(!bio.includes(':'), `Bio ${i} contains colon splice: ${bio}`);
+    assert.ok(!bio.includes('{name}') && !bio.includes('{weapon}') && !bio.includes('{silver}'), `Bio ${i} leaked placeholder: ${bio}`);
+    assert.ok(!bio.includes('Blind Seer'), `Bio ${i} should not mention Blind Seer: ${bio}`);
+    assert.ok(!bio.includes('Wears a mask.'), `Bio ${i} pasted raw brokenBody string: ${bio}`);
+    assert.ok(!bio.includes('Have never actually finished a story.'), `Bio ${i} pasted raw badHabit string: ${bio}`);
+    assert.ok(!bio.includes('Very recently.'), `Bio ${i} pasted raw troublingTale string: ${bio}`);
+    assert.ok(!/\bthey you\b/i.test(bio), `Bio ${i} contains pronoun collision: ${bio}`);
+    assert.ok(!/\bOrigin[s]?:/i.test(bio), `Bio ${i} leaks Origins header: ${bio}`);
+    openingFirstSentences.add(bio.split('.')[0]);
+  }
+  assert.ok(openingFirstSentences.size >= 15, 'Biographies should vary across arcs and entries');
+
+  // Sweep 30 seeds for briefing narration, prophecies, and dungeon names
+  for (let s = 1; s <= 30; s += 1) {
+    const st = createInitialGameState(world, { seed: s * 409, useRandomClasses: true });
+    buildProceduralScene(st, world);
+    const nar = st.pendingNarration;
+    const secondWord = st.activeContract.dungeonName.split(' ')[2] ?? '';
+    assert.ok(/^[A-Z]/.test(secondWord), `Dungeon name not title-cased: ${st.activeContract.dungeonName}`);
+    assert.ok(!nar.includes('..'), `Briefing seed ${s} contains double period: ${nar}`);
+    assert.ok(!nar.includes('The crisis:'), `Briefing seed ${s} contains "The crisis:": ${nar}`);
+    assert.ok(!nar.includes('First:'), `Briefing seed ${s} contains "First:": ${nar}`);
+    assert.ok(!nar.includes('Second:'), `Briefing seed ${s} contains "Second:": ${nar}`);
+    assert.ok(
+      !nar.includes('point you toward') || nar.split('if you crawl back alive').length <= 2,
+      `Briefing seed ${s} duplicates crawl-back-alive clause: ${nar}`,
+    );
+    // No colons inside briefing narration except time/misery strings if ever present
+    const noTimeColons = nar.replace(/\b\d+:\d+\b/g, '');
+    assert.ok(!noTimeColons.includes(':'), `Briefing seed ${s} contains colon: ${nar}`);
+  }
 });

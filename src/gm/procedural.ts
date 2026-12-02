@@ -8,6 +8,12 @@ import { getActiveMiseryEffects } from '../rules/calendar.ts';
 import { grantBeastToPc, recruitOutcastFollower } from '../rules/class_features.ts';
 import { generateProceduralDungeon, rollContractRewards, rollContractSize } from '../rules/dungeon.ts';
 import { DUNGEON_RIDDLES, ROAD_VIGNETTES, pickRoadVignette } from './narration.ts';
+import {
+  ensureTerminalPunct,
+  lowercaseInitialKeepProper,
+  stripTrailingPunct,
+  titleCaseDungeonName,
+} from './prose.ts';
 import { advanceWorldHours } from '../rules/rest.ts';
 import {
   getTraitDrModifier,
@@ -146,7 +152,7 @@ export function rollNextContract(state: GameState, world: WorldDatabase): string
     targetName: obj.targetName,
     objectiveBrief: obj.brief,
     refusesLeave: obj.refusesLeave,
-    dungeonName: `The ${d1} ${d2}`,
+    dungeonName: titleCaseDungeonName(d1, d2),
     rewardSilver,
     prophecies: ['A hidden idol demands a grisly offering.', 'Flesh and oil await beneath the earth.'],
     prophecyTruthIndex: 0,
@@ -195,56 +201,109 @@ export function buildProceduralScene(state: GameState, world: WorldDatabase): vo
       if (!contract.prophecyRevealed || contract.prophecyTruthIndex === undefined) return '';
       return contract.prophecyTruthIndex === idx ? ' [VERIFIED TRUE]' : ' [FALSE RUMOR]';
     };
-    const sizeTag =
+    const sizePhrase =
       contract.contractSize === 'small'
-        ? 'Quick Hunt'
+        ? 'a quick hunt'
         : contract.contractSize === 'large'
-          ? 'Deep Descent, 2 Floors'
-          : 'Standard Delve';
-    const lines = [
-      `--- Contract #${contract.contractNumber} (via ${contract.patronName}) ---`,
-      `${contract.patronHook}`,
-      `Target (${sizeTag}): ${contract.objectiveTitle} inside ${contract.dungeonName} (Bounty: ${contract.rewardSilver}s). ${contract.objectiveBrief}`,
-    ];
-    if (contract.personalHookNote) {
-      lines.push(`Personal Stake: ${contract.personalHookNote}`);
-    }
+          ? 'a deep, two-floor descent'
+          : 'a standard delve';
+    const para1 = `${contract.patronHook} The job is ${sizePhrase} to ${lowercaseInitialKeepProper(contract.objectiveTitle)} inside ${contract.dungeonName}, with ${contract.rewardSilver} silver promised if you crawl back alive. ${contract.objectiveBrief}`;
+    const stakeParts: string[] = [];
+    if (contract.personalHookNote) stakeParts.push(contract.personalHookNote);
     if (contract.basiliskDemand) {
-      lines.push(`Basilisks' Demand (p. 36): The patron also whispers of "${contract.basiliskDemand}" (+40s tithe included).`);
+      stakeParts.push(
+        `Before dismissing you, ${contract.patronName} lowers their voice and asks for "${contract.basiliskDemand}" as well, folding forty extra silver into the purse for the risk.`,
+      );
     }
-    lines.push(
-      '',
-      `--- The Seer's Omens (one true, one false) ---`,
-      `${seerIntro}`,
-      `  1) "${contract.prophecies[0]}"${tagFor(0)}`,
-      `  2) "${contract.prophecies[1]}"${tagFor(1)}`,
-    );
-    if (traitCallout) {
-      lines.push('', `--- ${pc.name} ---`, traitCallout);
-    }
+    const cleanSeerIntro = ensureTerminalPunct(seerIntro.replace(/[:.\s]+$/, ''));
 
-    options.push({ label: `Press the Seer for details about ${contract.dungeonName} (Presence DR10)`, actionId: 'briefing_question_seer', requiresRoll: true });
+    const lines = [para1];
+    if (stakeParts.length > 0) lines.push(stakeParts.join(' '));
+    lines.push(cleanSeerIntro);
+    lines.push(`"${contract.prophecies[0]}"${tagFor(0)}`);
+    lines.push(`"${contract.prophecies[1]}"${tagFor(1)}`);
+    lines.push('Only one of the two omens holds true.');
+    if (traitCallout) lines.push(traitCallout);
+
+    options.push({
+      label: `Press the Seer for details about ${contract.dungeonName} (Presence DR10)`,
+      shortLabel: 'Ask Seer',
+      tooltip: `Press the blind Seer to expose which omen is true and hint at ${contract.dungeonName}'s lock (Presence DR10).`,
+      actionId: 'briefing_question_seer',
+      requiresRoll: true,
+    });
     if (!contract.shopVisited) {
-      options.push({ label: 'Buy travel rations & waterskin refill before departing (6s) — or type "shop"', actionId: 'briefing_buy_supplies' });
+      options.push({
+        label: 'Buy travel rations & waterskin refill before departing (6s) — or type "shop"',
+        shortLabel: 'Supplies',
+        tooltip: 'Spend 6 silver for 2 days of dried rations and a full waterskin refill (or open the Shop panel for full gear).',
+        actionId: 'briefing_buy_supplies',
+      });
     }
     if (!contract.outcastHired && state.party.followers.filter((f) => f.status === 'alive').length < 2) {
-      options.push({ label: 'Hire a wandering Outcast sellsword for the delve (25s)', actionId: 'briefing_hire_outcast' });
+      options.push({
+        label: 'Hire a wandering Outcast sellsword for the delve (25s)',
+        shortLabel: 'Hire Outcast',
+        tooltip: 'Pay 25 silver to recruit a desperate Outcast sellsword to fight alongside your company (max 2 followers).',
+        actionId: 'briefing_hire_outcast',
+      });
     }
-    options.push({ label: `Depart into ${state.currentRegionName} toward ${contract.dungeonName}`, actionId: 'briefing_depart' });
+    options.push({
+      label: `Depart into ${state.currentRegionName} toward ${contract.dungeonName}`,
+      shortLabel: 'Depart',
+      tooltip: `Set out through ${state.currentRegionName} on the road toward ${contract.dungeonName}.`,
+      actionId: 'briefing_depart',
+    });
 
     if (!contract.negotiated) {
       if (pc.classId === 'wretched_royalty') {
-        options.push({ label: '[Wretched Royalty] Invoke noble bloodline to demand +30% bounty (Presence DR12)', actionId: 'briefing_class_royalty', requiresRoll: true });
+        options.push({
+          label: '[Wretched Royalty] Invoke noble bloodline to demand +30% bounty (Presence DR12)',
+          shortLabel: 'Noble Claim',
+          tooltip: 'Wretched Royalty: Invoke your ruined lineage to demand +30% extra silver on the contract (Presence DR12).',
+          actionId: 'briefing_class_royalty',
+          requiresRoll: true,
+        });
       } else if (pc.classId === 'fanged_deserter') {
-        options.push({ label: '[Fanged Deserter] Bare your teeth and extort 20s advance silver (Strength DR12)', actionId: 'briefing_class_deserter', requiresRoll: true });
+        options.push({
+          label: '[Fanged Deserter] Bare your teeth and extort 20s advance silver (Strength DR12)',
+          shortLabel: 'Extort',
+          tooltip: 'Fanged Deserter: Intimidate the courier into tossing 20 silver upfront (Strength DR12).',
+          actionId: 'briefing_class_deserter',
+          requiresRoll: true,
+        });
       } else if (pc.classId === 'gutterborn_scum') {
-        options.push({ label: '[Gutterborn Scum] Tap gutter informants for a hidden shortcut (-1 travel leg, Agility DR10)', actionId: 'briefing_class_scum', requiresRoll: true });
+        options.push({
+          label: '[Gutterborn Scum] Tap gutter informants for a hidden shortcut (-1 travel leg, Agility DR10)',
+          shortLabel: 'Shortcut',
+          tooltip: 'Gutterborn Scum: Consult back-alley informants to shave 1 travel leg off the march (Agility DR10).',
+          actionId: 'briefing_class_scum',
+          requiresRoll: true,
+        });
       } else if (pc.classId === 'esoteric_hermit') {
-        options.push({ label: "[Esoteric Hermit] Read Verhu's stars to expose the false Seer omen (Presence DR8)", actionId: 'briefing_class_hermit', requiresRoll: true });
+        options.push({
+          label: "[Esoteric Hermit] Read Verhu's stars to expose the false Seer omen (Presence DR8)",
+          shortLabel: 'Read Stars',
+          tooltip: 'Esoteric Hermit: Consult crooked constellations to verify which of the Seer omens is true (Presence DR8).',
+          actionId: 'briefing_class_hermit',
+          requiresRoll: true,
+        });
       } else if (pc.classId === 'heretical_priest') {
-        options.push({ label: '[Heretical Priest] Scrutinize the seal & chant a dark ward (+d4 temp HP, Presence DR10)', actionId: 'briefing_class_priest', requiresRoll: true });
+        options.push({
+          label: '[Heretical Priest] Scrutinize the seal & chant a dark ward (+d4 temp HP, Presence DR10)',
+          shortLabel: 'Dark Ward',
+          tooltip: 'Heretical Priest: Chant a protective heresy granting living party members +d4 temporary HP (Presence DR10).',
+          actionId: 'briefing_class_priest',
+          requiresRoll: true,
+        });
       } else if (pc.classId === 'occult_herbmaster') {
-        options.push({ label: "[Occult Herbmaster] Sniff residual spores to identify the dungeon's central hazard (Presence DR10)", actionId: 'briefing_class_herbmaster', requiresRoll: true });
+        options.push({
+          label: "[Occult Herbmaster] Sniff residual spores to identify the dungeon's central hazard (Presence DR10)",
+          shortLabel: 'Sniff Spores',
+          tooltip: 'Occult Herbmaster: Read spore residue on the patron seal to reveal the central hazard and boss ahead (Presence DR10).',
+          actionId: 'briefing_class_herbmaster',
+          requiresRoll: true,
+        });
       }
     }
 
@@ -274,23 +333,54 @@ export function buildProceduralScene(state: GameState, world: WorldDatabase): vo
         ? ROAD_VIGNETTES.find((v) => v.id === contract.activeVignetteId) ?? null
         : null;
 
-    const lines = [
-      `[${state.currentRegionName} — ${state.currentWeather}]`,
-      ...(regionSummary ? [`${regionSummary}`] : []),
-      `${open} ${mood} (${contract.travelLegsRemaining} travel leg(s) remain before ${contract.dungeonName}.)`,
-    ];
+    const marchText =
+      contract.travelLegsRemaining === 1
+        ? `Only one hard march still lies between your boots and the yawning threshold of ${contract.dungeonName}.`
+        : `${contract.travelLegsRemaining} bleak legs of road still wind between you and ${contract.dungeonName}.`;
+    const travelPara = [regionSummary, open, mood, marchText].filter(Boolean).join(' ');
+
+    const lines = [travelPara];
     if (vignette) {
-      lines.push(`Roadside Encounter: ${vignette.setup}`);
+      lines.push(vignette.setup);
     }
     if (traitCallout) lines.push(traitCallout);
 
     if (vignette) {
-      options.push({ label: vignette.actLabel, actionId: 'vignette_act', requiresRoll: true });
-      options.push({ label: vignette.bypassLabel, actionId: 'vignette_bypass' });
+      options.push({
+        label: vignette.actLabel,
+        shortLabel: 'Investigate',
+        tooltip: vignette.actLabel,
+        actionId: 'vignette_act',
+        requiresRoll: true,
+      });
+      options.push({
+        label: vignette.bypassLabel,
+        shortLabel: 'Pass By',
+        tooltip: vignette.bypassLabel,
+        actionId: 'vignette_bypass',
+      });
     }
-    options.push({ label: `March onward toward ${contract.dungeonName}`, actionId: 'travel_advance', requiresRoll: true });
-    options.push({ label: 'Scout the roadside wreckage for silver or ambushes (Presence DR12)', actionId: 'travel_scout', requiresRoll: true });
-    options.push({ label: 'Catch your breath and search for a trailside shelter', actionId: 'travel_rest', requiresRoll: true });
+    options.push({
+      label: `March onward toward ${contract.dungeonName}`,
+      shortLabel: 'March',
+      tooltip: `Press onward for 4 hours toward ${contract.dungeonName} (${contract.travelLegsRemaining} leg(s) left).`,
+      actionId: 'travel_advance',
+      requiresRoll: true,
+    });
+    options.push({
+      label: 'Scout the roadside wreckage for silver or ambushes (Presence DR12)',
+      shortLabel: 'Scout',
+      tooltip: 'Search roadside ditches and wreckage for stray silver or beasts, risking an ambush (Presence DR12).',
+      actionId: 'travel_scout',
+      requiresRoll: true,
+    });
+    options.push({
+      label: 'Catch your breath and search for a trailside shelter',
+      shortLabel: 'Catch Breath',
+      tooltip: 'Pause beside a cold lee-wall to catch your breath and recover d4 HP.',
+      actionId: 'travel_rest',
+      requiresRoll: true,
+    });
 
     const traitChoices = getUnlockedTraitChoices(pc, new Set(['always', 'burnable']), world);
     options.push(...traitChoices.slice(0, 2));
@@ -307,33 +397,49 @@ export function buildProceduralScene(state: GameState, world: WorldDatabase): vo
   const light = room.sensory?.light ?? pickProse(state, 'light', world.proseFragments.lightingDetails);
   const smell = room.sensory?.smell ?? pickProse(state, 'smell', world.proseFragments.sensorySmells);
   const sound = room.silenced
-    ? 'Total, suffocating silence presses against your eardrums; even footsteps make no noise.'
+    ? 'Total, suffocating silence presses against your eardrums; even bootsteps and whispered curses die without an echo.'
     : room.sensory?.sound ??
       (room.role === 'hazard_rim' || room.role === 'boss_lair' || room.role === 'puzzle_statue'
-        ? `${d.centralHazardName} fumes thick in the air.`
+        ? `Thick fumes from ${d.centralHazardName} curl along the stonework, sharp and heavy in the chest.`
         : pickProse(state, 'sound', world.proseFragments.sensorySounds));
   const atmo = room.sensory?.atmo ?? pickProse(state, 'atmo', world.proseFragments.roomAtmospheres);
 
   const lines: string[] = [];
   if ((room.revisitCount ?? 0) === 0) {
-    lines.push(`${room.feature}`, `${light} ${smell} ${sound} ${atmo}`);
+    lines.push(`${room.feature}`);
+    lines.push(`${light} ${smell} ${sound} ${atmo}`);
+    const details: string[] = [];
+    if (room.corpsesRemaining > 0) {
+      details.push(
+        room.corpsesRemaining === 1
+          ? 'Half-buried in shadow lies the stiff, unsearched corpse of someone who came down here before you.'
+          : `${room.corpsesRemaining} stiff, unsearched corpses slump along the cold stonework.`,
+      );
+    }
+    if (room.graffiti && room.interactables.some((i) => i.kind === 'read_graffiti' && !i.used)) {
+      details.push('Someone dragged desperate chalk or knife-marks across the damp plaster near the doorway.');
+    }
+    if (traitCallout) details.push(traitCallout);
+    if (details.length > 0) lines.push(details.join(' '));
   } else {
     const openNotes: string[] = [];
     if (room.silenced) openNotes.push('A heavy unnatural silence blankets the stone.');
     const unused = room.interactables.filter((i) => !i.used);
-    if (unused.length > 0) openNotes.push(`${unused.length} point(s) of interest remain.`);
+    if (unused.length > 0) openNotes.push(`${unused.length} point(s) of interest remain untouched.`);
     if (room.corpsesRemaining > 0) openNotes.push(`${room.corpsesRemaining} unplundered corpse(s) lie here.`);
-    if (room.trapSpotted && !room.trapTriggered && room.trap) openNotes.push(`Spotted hazard: ${room.trap}.`);
+    if (room.trapSpotted && !room.trapTriggered && room.trap) {
+      openNotes.push(`A spotted hazard still waits here — ${lowercaseInitialKeepProper(stripTrailingPunct(room.trap))}.`);
+    }
     if (openNotes.length === 0) openNotes.push('Picked clean; only cold echoes remain.');
-    lines.push(`You stand again in ${room.label}. ${openNotes.join(' ')} (Type "look" for full details.)`);
+    lines.push(`You stand again in ${room.label}. ${openNotes.join(' ')}`);
+    if (traitCallout) lines.push(traitCallout);
   }
-  if (traitCallout) lines.push(traitCallout);
 
   for (const inter of room.interactables) {
     if (inter.used) continue;
     if (inter.kind === 'riddle_door') {
       const riddle = DUNGEON_RIDDLES[d.riddleIndex ?? 0] ?? DUNGEON_RIDDLES[0];
-      lines.push(`Riddle-Door: ${riddle.prompt}`);
+      lines.push(`Carved across the iron lintel, the riddle reads, "${riddle.prompt}"`);
       riddle.options.forEach((ans, idx) => {
         options.push({
           label: `Answer Riddle: "${ans}"`,
@@ -429,7 +535,7 @@ export function describeCurrentRoomFull(state: GameState, world: WorldDatabase):
     room.feature,
     `${light} ${smell} ${sound} ${atmo}`,
   ];
-  if (room.graffiti) lines.push(`Wall Scrawl: ${room.graffiti}`);
+  if (room.graffiti) lines.push(`Scratched across the damp stone, someone left a frantic warning — "${room.graffiti}"`);
   return lines.join('\n');
 }
 

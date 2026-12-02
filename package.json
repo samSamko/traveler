@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.ts",
+    "web": "node src/web/server.ts",
     "stealth": "node src/index.ts --stealth",
     "validate": "node scripts/validate-data.ts",
     "audit": "node scripts/audit-data.ts",

@@ -390,71 +390,71 @@
     { "id": "salt_drowned_captain", "keyName": "Corroded Brass Cabin Key" }
   ],
   "tableAEncounters": [
-    { "creatureId": "dusk_gnoum", "countFormula": "d4", "intro": "Dusk gnoums drop chittering from cracks in the ceiling!" },
-    { "creatureId": "mongrel", "countFormula": "d2", "intro": "Massive oily-furred mongrels lunge out of the dark!" },
-    { "creatureId": "sharpened_guard", "countFormula": "d4", "intro": "Gaunt guards with filed teeth block your path, licking their lips!" },
-    { "creatureId": "nesting_death", "countFormula": "1", "intro": "A hound-sized bone-spider drops silently from its ceiling nest!" },
-    { "creatureId": "goblin", "countFormula": "d3", "intro": "Crazed, trembling goblins shriek from shadowed alcoves with rusted knives!" },
-    { "creatureId": "scum", "countFormula": "d2", "intro": "Hunched dungeon scum slide out behind cracked masonry with poisoned daggers!" },
-    { "creatureId": "skeleton", "countFormula": "d3", "intro": "Blood-drenched skeletons drag ancient shortswords across the stone!" },
-    { "creatureId": "zombie", "countFormula": "d3", "intro": "Weeping corpses shamble out of open wall-niches, jaws dripping rot!" },
-    { "creatureId": "undead_doll", "countFormula": "d2", "intro": "Porcelain dolls click across the floor with dead glass eyes!" },
-    { "creatureId": "wickhead", "countFormula": "d2", "intro": "Lantern-headed figures glide toward you, their wick-flames guttering violet!" },
-    { "creatureId": "grotesque", "countFormula": "1", "intro": "A clay-and-stone grotesque peels itself off the archway with grinding claws!" },
-    { "creatureId": "berserker", "countFormula": "1", "intro": "A frothing skull-faced berserker charges through the gloom swinging heavy iron!" },
-    { "creatureId": "wraith", "countFormula": "1", "intro": "Frost blooms on the stone as a shrieking wraith drifts straight through the wall!" },
-    { "creatureId": "troll", "countFormula": "1", "intro": "A hulking, weeping troll squeezes down from a collapsed cellar shaft!" }
+    { "creatureId": "dusk_gnoum", "countFormula": "d4", "intro": "Fine mortar dust patters onto your shoulders a heartbeat before pale, gangly dusk gnoums drop chittering out of ceiling cracks, ragged iron knives already raised." },
+    { "creatureId": "mongrel", "countFormula": "d2", "intro": "Low, wet growls roll out of the blackness ahead. Massive oily-furred mongrels burst into the lantern-ring, yellowed jaws slavering as they lunge." },
+    { "creatureId": "sharpened_guard", "countFormula": "d4", "intro": "Lanternlight catches rows of filed teeth before the silhouettes step clear. Gaunt watchmen fan out across the stone, licking cracked lips and hefting notched blades." },
+    { "creatureId": "nesting_death", "countFormula": "1", "intro": "Thick silk strands snap softly overhead. A hound-sized bone-spider drops without a sound from its rafters-nest, pale legs clicking as it skitters straight toward your boots." },
+    { "creatureId": "goblin", "countFormula": "d3", "intro": "Crazed, trembling goblins burst shrieking from shadowed wall-niches, their wide yellow eyes fixed on your throats as they rush in with rusted knives." },
+    { "creatureId": "scum", "countFormula": "d2", "intro": "Shadows peel cleanly away from cracked masonry. Hunched dungeon scum glide into your path, breath sour with rot and dark-stained daggers held low." },
+    { "creatureId": "skeleton", "countFormula": "d3", "intro": "Metal scrapes slowly along wet flagstones. Blood-drenched skeletons step out of the gloom, hollow sockets fixed ahead as they drag ancient shortswords into guard." },
+    { "creatureId": "zombie", "countFormula": "d3", "intro": "A wet, shuffling chorus echoes from open wall-niches. Weeping corpses lurch forward with slack, dripping jaws and clawing grey fingers." },
+    { "creatureId": "undead_doll", "countFormula": "d2", "intro": "Tiny porcelain heels click briskly across the cold floor. Cracked dolls emerge from the dark with dead glass eyes and wicked sewing shears clutched in stiff hands." },
+    { "creatureId": "wickhead", "countFormula": "d2", "intro": "Pale violet flame gutters around the bend, revealing gaunt figures whose heads burn like tallow lanterns. They glide closer in dead silence, raising soot-blackened knives." },
+    { "creatureId": "grotesque", "countFormula": "1", "intro": "What seemed a weathered gargoyle above the archway exhales grey dust and peels itself free, dropping heavily onto the flagstones with grinding stone claws." },
+    { "creatureId": "berserker", "countFormula": "1", "intro": "A ragged howl shatters the stale quiet. A frothing, skull-faced berserker charges headlong through the gloom, swinging a massive length of scarred iron." },
+    { "creatureId": "wraith", "countFormula": "1", "intro": "Hoarfrost blooms instantly across the damp masonry and your breath turns white. A shrieking wraith drifts straight through the solid wall, trailing tatters of frozen shroud." },
+    { "creatureId": "troll", "countFormula": "1", "intro": "Plaster and pebbles rain from a collapsed cellar shaft as a hulking, weeping troll squeezes its misshapen shoulders into the room, heavy fists already rising." }
   ],
   "tableBAnomalies": [
     {
       "id": "distraught_spirit",
       "name": "Distraught Spirit",
-      "description": "A weeping apparition agitated by the depravities of this place begs you to slay the warlock controlling the beast in the depths."
+      "description": "A pale, weeping apparition flickers beside the stonework, translucent hands clutching at its throat. Trembling with grief over the cruelties below, it begs you to slay the master who leashes the horror in the depths."
     },
     {
       "id": "sagsobuth_bazaar",
       "name": "Bazaar from a Distorted Dimension",
-      "description": "Sagsobuth manifests—shapeless, ethereal, her face a vortex of light. She offers Violet Poison (30s) and a Beechwood Tube holding a Foul Protean Scroll (30s)."
+      "description": "Air warps like heat over tar as Sagsobuth manifests—shapeless, ethereal, her face a swirling vortex of cold light. Without moving lips, she offers a vial of Violet Poison or a Beechwood Tube holding a shifting Protean Scroll for thirty silver pieces each."
     },
     {
       "id": "terrible_silence",
       "name": "A Terrible Silence",
-      "description": "All sounds are inexplicably muted in this chamber. Even shouts die on your lips, and scrolls cannot be spoken aloud here."
+      "description": "The moment you cross the threshold, every sound collapses into a heavy, suffocating vacuum. Bootsteps strike stone without an echo, shouts die in the throat, and no scroll can be spoken aloud here."
     },
     {
       "id": "teleport_sarcophagus",
       "name": "The Shifting Sarcophagus",
-      "description": "An ornate stone sarcophagus sits dead center in the room, humming faintly beneath a thin coat of dust."
+      "description": "An ornate stone sarcophagus sits dead center in the chamber beneath a shroud of grey dust. A low, rhythmic hum vibrates through the soles of your boots whenever you step near its carved lid."
     },
     {
       "id": "weeping_bell",
       "name": "The Weeping Brass Bell",
-      "description": "A cracked sanctuary bell hangs from bone-cords, weeping salt-water onto the flagstones."
+      "description": "Suspended from braided bone-cords hangs a cracked sanctuary bell whose corroded bronze sweats steady drops of bitter salt-water onto the dark flagstones below."
     },
     {
       "id": "blood_mirror",
       "name": "Mirror of Coagulated Silver",
-      "description": "A tall tarnishing mirror reflects rooms you have not yet entered in blurred crimson."
+      "description": "A tall, tarnishing looking-glass leans against the damp masonry. Instead of your own weary faces, its blurred crimson surface reflects deeper chambers you have not yet set foot inside."
     },
     {
       "id": "hanging_censers",
       "name": "Smoking Grave-Censers",
-      "description": "Three brass censers swing lazily in dead air, breathing sweet poppy smoke and graveyard rot."
+      "description": "Three dented brass censers swing lazily in dead air, trailing thick ribbons of sweet poppy smoke braided with the unmistakable tang of grave-earth."
     },
     {
       "id": "whispering_well",
       "name": "The Whispering Cistern-Well",
-      "description": "Drowned voices murmur from a narrow well-shaft choked with bent coins."
+      "description": "A narrow stone well-shaft opens flush with the floor, its mossy lip choked with tarnished, bent coins. Far below, drowned voices murmur fragments of forgotten secrets."
     },
     {
       "id": "rotting_oracle",
       "name": "Mummified Oracle in Wax",
-      "description": "A jaw-wired corpse entombed in candle wax still clicks its tongue whenever footsteps pass."
+      "description": "Entombed upright in thick cascades of yellowed candle wax sits a jaw-wired corpse. Whenever footsteps cross the threshold, its dry tongue clicks sharply against blackened teeth."
     },
     {
       "id": "salt_circle",
       "name": "Unbroken Salt & Bone Ward",
-      "description": "A thick ring of coarse sea-salt and crushed teeth shields the flagstones from creeping filth."
+      "description": "A thick, deliberate ring of coarse sea-salt and crushed teeth encircles the center of the flagstones, holding back the creeping damp and filth like an invisible wall."
     }
   ]
 }

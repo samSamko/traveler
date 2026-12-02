@@ -342,7 +342,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'galgenbeck_toll_cart',
     regions: ['galgenbeck', 'graven_tosk', 'bergen_chrypt'],
-    setup: 'An overturned ink-cart smolders across the sunken flagstones; crow-picked corpses clutch a padlocked strongbox under the axle.',
+    setup: 'An overturned ink-cart smolders across the sunken flagstones, its broken spokes slick with black soot and spilled gall. Crow-picked corpses sprawl in the mud, one stiff hand still locked around a padlocked iron strongbox wedged beneath the splintered axle.',
     actLabel: 'Pry the strongbox clear before scavengers close in (Strength DR12)',
     actCheck: 'strength',
     actDr: 12,
@@ -357,7 +357,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'sarkash_lantern_tree',
     regions: ['sarkash', 'graven_tosk'],
-    setup: 'Three iron birdcages swing from black pine boughs, one holding a twitching pilgrim lantern still burning green oil.',
+    setup: 'Three rusted iron birdcages swing slowly from black pine boughs overhanging the boggy track. Inside the lowest cage, tangled among pale ribs, a brass pilgrim lantern still burns with a steady, sickly green flame that refuses to gutter in the damp wind.',
     actLabel: 'Cut down the lantern cage cleanly without waking the thicket (Agility DR12)',
     actCheck: 'agility',
     actDr: 12,
@@ -371,7 +371,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'kergus_frozen_courier',
     regions: ['kergus', 'bergen_chrypt'],
-    setup: 'Half-buried in blue sleet, a frozen Galgenbeck courier kneels upright, ice cementing a wax-sealed pouch to his ribs.',
+    setup: 'Half-buried in wind-scoured blue sleet, a frozen Galgenbeck courier kneels upright facing the north ridge. Clear ice cements his stiff cloak to the gravel, preserving a wax-sealed leather dispatch pouch strapped tightly across his ribs.',
     actLabel: 'Chip the frozen pouch free without shattering the vials inside (Presence DR12)',
     actCheck: 'presence',
     actDr: 12,
@@ -386,7 +386,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'tveland_bone_cairn',
     regions: ['tveland', 'bergen_chrypt'],
-    setup: 'Shepherds stacked a mile-cairn of blackened goat skulls; beneath the lowest stone glints a leather satchel and a bloodied copper bell.',
+    setup: 'Shepherds have stacked a crooked mile-cairn of fire-blackened goat skulls beside a forked muddy lane. Wedged beneath the bottommost stone glints the brass buckle of a swollen leather satchel and a tarnished, blood-streaked copper bell.',
     actLabel: 'Balance the cairn stones while fishing out the satchel (Agility DR12)',
     actCheck: 'agility',
     actDr: 12,
@@ -401,7 +401,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'allians_ash_shrine',
     regions: ['allians', 'valley_of_unfortunate_undead'],
-    setup: 'Basalt steps sink into gray ash beside a broken Basilisk relief; tarnished alms bowls hold blackened silver and stale wafers.',
+    setup: 'Cracked basalt steps sink into ankle-deep grey ash beside a weathered relief of twin serpents. Tarnished tin alms bowls sit untouched along the ledge, brimming with blackened silver coins and stale wafer-bread behind a faint chalk line.',
     actLabel: 'Read the ward glyphs before sweeping the alms bowls (Presence DR12)',
     actCheck: 'presence',
     actDr: 12,
@@ -415,7 +415,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'lake_ondra_wreck',
     regions: ['lake_ondra', 'wästland'],
-    setup: 'A flat-bottomed salt barge lies ribs-up in black silt; bloated reeds hide an iron tackle box chained to the tiller.',
+    setup: 'A flat-bottomed salt barge lies ribs-up in foul black silt where the dike has crumbled. Tall bloated reeds half-conceal a riveted iron tackle box still chained to the splintered tiller, slapping softly in the oily tide.',
     actLabel: 'Haul the tackle box out of the sucking mud (Strength DR12)',
     actCheck: 'strength',
     actDr: 12,
@@ -430,7 +430,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'wastland_flagellant_camp',
     regions: ['wästland', 'valley_of_unfortunate_undead', 'galgenbeck'],
-    setup: 'Three ragged flagellants sit around cold ashes, murmuring Misery verses while guarding a cracked lard-crock and copper bowls.',
+    setup: 'Three ragged flagellants huddle around cold grey ashes beside the verge, murmuring monotonous doomsday verses while their scarred backs bleed through wet sackcloth. Between their knees rest a cracked lard-crock and hammered copper bowls.',
     actLabel: 'Trade grim omens and bluff them out of spare rations (Presence DR12)',
     actCheck: 'presence',
     actDr: 12,
@@ -445,7 +445,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'universal_gallow_crow',
     regions: [],
-    setup: 'A roadside gibbet groans under wet leather; a dead cutpurse clutches a grease-stained pack tangled high in the chains.',
+    setup: 'A leaning roadside gibbet groans under slick wet leather and rusted chain. High on the crossbeam, a long-dead cutpurse still clutches a grease-stained leather pack tangled tightly among the iron links while crows wait impatiently below.',
     actLabel: 'Climb the slick gibbet beam and cut the pack loose (Agility DR12)',
     actCheck: 'agility',
     actDr: 12,
@@ -459,7 +459,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'universal_plague_well',
     regions: [],
-    setup: 'An old stone well wears a wooden quarantine lid nailed shut — yet a pewter bucket sits brimming with wrapped trade-bars on the rim.',
+    setup: 'Beside a ruined stone wall stands an old village well whose heavy timber lid has been nailed shut with iron quarantine spikes. Perched inexplicably on the mossy rim sits a pewter bucket brimming with cloth-wrapped silver trade-bars.',
     actLabel: 'Endure the foul miasma long enough to wrench free the trade-bars (Toughness DR12)',
     actCheck: 'toughness',
     actDr: 12,
@@ -473,7 +473,7 @@ export const ROAD_VIGNETTES: readonly RoadVignette[] = [
   {
     id: 'universal_toll_dog',
     regions: [],
-    setup: 'A scarred mastiff wearing a brass spike-collar guards an abandoned mule cart loaded with damp salt sacks.',
+    setup: 'A scarred, rib-thin mastiff wearing a spiked brass collar stands stiff-legged beside an abandoned mule cart. Damp salt sacks spill across the mud, half-burying a brass-bound strongbox wedged under the driver seat.',
     actLabel: 'Stare the starved hound down and ransack the cart box (Presence DR12)',
     actCheck: 'presence',
     actDr: 12,

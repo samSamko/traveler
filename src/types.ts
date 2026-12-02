@@ -50,6 +50,11 @@ export interface InventoryItem {
   silverValue?: number;
 }
 
+export interface CharacterBioBeat {
+  title: string;
+  paragraphs: [string, string, string];
+}
+
 export interface CharacterFeatureState {
   wizardTeethCharges?: number;
   gobLobberUsesLeft?: number;
@@ -141,6 +146,8 @@ export interface Character {
   classFeatures: string[];
   arcaneCatastrophes: number[];
   notes: string[];
+  bioSummary?: string;
+  bioBeats?: CharacterBioBeat[];
   creationRolls?: Record<string, string>;
   featureState?: CharacterFeatureState;
 }
@@ -326,6 +333,8 @@ export interface CombatEnemy {
   confusedRounds?: number;
   suffocatingRounds?: number;
   allied?: boolean;
+  observed?: boolean;
+  observedBonus?: boolean;
 }
 
 export interface CombatState {
@@ -389,6 +398,8 @@ export interface ActiveContract {
 
 export interface ChoiceOption {
   label: string;
+  shortLabel?: string;
+  tooltip?: string;
   actionId: string;
   targetId?: string | number;
   requiresRoll?: boolean;

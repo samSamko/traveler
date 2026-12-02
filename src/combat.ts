@@ -430,6 +430,11 @@ export function resolvePcAttack(
       logs.push(om.note);
     }
   }
+  if (enemy.observedBonus) {
+    baseDr = Math.max(4, baseDr - 2);
+    enemy.observedBonus = false;
+    logs.push(`${pc.name} exploits the observed gap in ${enemy.name}'s guard (-2 DR)!`);
+  }
 
   const poltroonMod = getPartyPoltroonBonus(state);
   const ability = weapon.ranged ? 'presence' : 'strength';
@@ -1219,5 +1224,34 @@ export function resolveCombatParley(
   }
 
   logs.push('The parley fails — they snarl and close in for blood!');
+  return logs;
+}
+
+export function resolveCombatObserve(
+  state: GameState,
+  pcIndex: number,
+  enemyIndex: number,
+): string[] {
+  const combat = state.activeCombat;
+  const pc = state.party.members[pcIndex];
+  const enemy = combat?.enemies[enemyIndex];
+  if (!combat || !pc || pc.status !== 'alive' || !enemy || enemy.status !== 'active') {
+    return ['Cannot observe that target right now.'];
+  }
+
+  const test = rollAbilityTest(pc, 'presence', 10, state, { label: `Observe ${enemy.name}` });
+  const logs: string[] = [`[Roll] ${test.logLine}`];
+  enemy.observed = true;
+
+  const armorStr = enemy.armorDie ? `${enemy.armorName} (-${enemy.armorDie})` : 'Unarmored';
+  const summary = `${enemy.name}: ${enemy.hp}/${enemy.maxHp} HP | ${armorStr} | Hit DR${enemy.attackDr} / Defend DR${enemy.defenceDr} | ${enemy.attackName} (${enemy.damageDie}).`;
+  if (test.success) {
+    enemy.observedBonus = true;
+    logs.push(`${pc.name} reads ${enemy.name}'s rhythm and weak plates (-2 DR on the next strike against it)!`);
+    logs.push(summary);
+  } else {
+    logs.push(`${pc.name} gauges ${enemy.name}'s reach and armor, but finds no clean opening yet.`);
+    logs.push(summary);
+  }
   return logs;
 }
